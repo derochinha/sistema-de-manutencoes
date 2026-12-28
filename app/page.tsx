@@ -7,6 +7,7 @@ import { UnitDetail } from "@/components/UnitDetail";
 import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/UnitForm";
 import { UsersPanel } from "@/components/UsersPanel";
 import { PrintBoard } from "@/components/PrintBoard";
+import { Agenda } from "@/components/Agenda";
 import {
   allRoutesWhatsappMessage,
   formatDate,
@@ -45,6 +46,7 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [view, setView] = useState<"manutencoes" | "agenda">("manutencoes");
   const [showUsers, setShowUsers] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -236,6 +238,39 @@ export default function HomePage() {
         </div>
       </section>
 
+      <div className="segmented view-tabs" role="tablist" aria-label="Área do sistema">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "manutencoes"}
+          className={view === "manutencoes" ? "active" : ""}
+          onClick={() => setView("manutencoes")}
+        >
+          Manutenções
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "agenda"}
+          className={view === "agenda" ? "active" : ""}
+          onClick={() => setView("agenda")}
+        >
+          Agenda mensal
+        </button>
+      </div>
+
+      {view === "agenda" ? (
+        <Agenda
+          units={units}
+          today={today}
+          notify={notify}
+          isAdmin={user.isAdmin}
+          clientLabel={(unit) =>
+            unit.client === "rede-a" ? "Rede A" : "Rede B"
+          }
+        />
+      ) : (
+        <>
       <div className="toolbar">
         <div className="segmented" role="tablist" aria-label="Filtrar por cliente">
           {(
@@ -375,6 +410,9 @@ export default function HomePage() {
             </section>
           );
         })
+      )}
+
+        </>
       )}
 
       {selected && (

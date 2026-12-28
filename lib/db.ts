@@ -1,5 +1,6 @@
 import { Pool, type PoolClient } from "pg";
-import { SEED_UNITS } from "./seed";
+import { SEED_COLLABORATORS, SEED_UNITS } from "./seed";
+import { generatePlanInTx } from "./agenda";
 
 /**
  * Configuração do ambiente. O sistema só funciona com uma URL de Postgres
@@ -120,6 +121,36 @@ CREATE TABLE IF NOT EXISTS pendencies (
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 
+CREATE TABLE IF NOT EXISTS agenda_items (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  planned_date DATE NOT NULL,
+  period TEXT NOT NULL DEFAULT 'manha' CHECK (period IN ('manha', 'tarde')),
+  source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('auto', 'manual')),
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS collaborators (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE agenda_items
+  ADD COLUMN IF NOT EXISTS collaborator_id INTEGER
+  REFERENCES collaborators(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS app_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_agenda_date ON agenda_items(planned_date);
 CREATE INDEX IF NOT EXISTS idx_visits_unit ON visits(unit_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
 `;
@@ -127,7 +158,7 @@ CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
 let readyPromise: Promise<void> | null = null;
 
 /**
- * Garante tabelas criadas e os cadastros de exemplo inseridos.
+ * Garante tabelas criadas e os 22 cadastros iniciais inseridos.
  * Idempotente: roda uma vez por processo; o seed só entra se a tabela
  * de unidades estiver vazia, então nunca duplica em execuções seguintes.
  * Um advisory lock evita corrida entre instâncias serverless na estreia.
@@ -172,7 +203,8 @@ export function ensureDb(): Promise<void> {
             );
           }
         }
-        // Backfill de coordenadas dos cadastros conhecidos (idempotente).
+        // Backfill de coordenadas dos cadastros conhecidos (idempotente):
+        // só preenche onde ainda está vazio, sem sobrescrever ajustes.
         for (const unit of SEED_UNITS) {
           if (unit.lat !== null && unit.lng !== null) {
             await client.query(
@@ -180,6 +212,42 @@ export function ensureDb(): Promise<void> {
               [unit.lat, unit.lng, unit.name],
             );
           }
+        }
+        // Equipe técnica inicial, uma única vez.
+        const collabSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'collaborators_seed'",
+        );
+        if (!collabSeeded.rows.length) {
+          const existingCollabs = await client.query(
+            "SELECT COUNT(*)::int AS count FROM collaborators",
+          );
+          if (Number(existingCollabs.rows[0].count) === 0) {
+            for (const [index, name] of SEED_COLLABORATORS.entries()) {
+              await client.query(
+                "INSERT INTO collaborators (name, sort_order) VALUES ($1, $2)",
+                [name, index],
+              );
+            }
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('collaborators_seed', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        // Planejamento inicial de janeiro/2027, uma única vez: o marcador
+        // em app_meta evita recriar se a equipe apagar/editar a agenda.
+        const seeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01'",
+        );
+        if (!seeded.rows.length) {
+          const existing = await client.query(
+            "SELECT COUNT(*)::int AS count FROM agenda_items",
+          );
+          if (Number(existing.rows[0].count) === 0) {
+            await generatePlanInTx(client, 2027, 1, null, "2026-12-28");
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01', 'done') ON CONFLICT (key) DO NOTHING",
+          );
         }
         await client.query("COMMIT");
       } catch (error) {

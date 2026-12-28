@@ -86,3 +86,6 @@ export const SEED_UNITS: SeedUnit[] = [
   exemplo("Galpão Logístico Beta", "rede-b", "Rod. Exemplo, km 11", "Contagem/MG", "Contagem", "Fazer junto com o Galpão Alfa, na mesma via"),
   exemplo("Shopping Modelo", "rede-b", "Av. Fictícia, 1700", BH, "Zona Sul", "Visita trimestral", 3),
 ];
+
+/** Equipe técnica de exemplo (editável na tela da agenda). */
+export const SEED_COLLABORATORS: string[] = ["Colaborador A", "Colaborador B"];

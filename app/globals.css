@@ -724,3 +724,192 @@ textarea {
     color: #666;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Agenda mensal                                                       */
+/* ------------------------------------------------------------------ */
+
+.view-tabs {
+  margin-bottom: 16px;
+}
+
+.agenda-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.agenda-nav h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--brand);
+  text-transform: capitalize;
+}
+
+.agenda-nav .spacer,
+.agenda-group-head .spacer {
+  flex: 1;
+}
+
+.agenda-nav .note,
+.agenda-group-head .note {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.agenda-rules {
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.agenda-rules summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--brand-2);
+}
+
+.agenda-rules ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  padding: 2px 0;
+}
+
+.cal-cell {
+  border: 1px solid var(--line);
+  background: #fbfcfb;
+  border-radius: 10px;
+  min-height: 52px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.cal-cell.empty {
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.cal-cell .cal-day {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.cal-cell .cal-count {
+  background: var(--brand-2);
+  color: #fff;
+  border-radius: 999px;
+  min-width: 22px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 1px 6px;
+}
+
+.cal-cell.today {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cal-cell.selected {
+  background: var(--brand);
+  color: #fff;
+}
+
+.cal-cell.selected .cal-count {
+  background: var(--accent);
+  color: #17251f;
+}
+
+.cal-cell.late .cal-count {
+  background: var(--danger);
+}
+
+.cal-cell.done .cal-count {
+  background: var(--ok);
+}
+
+.agenda-group {
+  margin-top: 14px;
+}
+
+.agenda-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.agenda-team {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-bottom: 6px;
+  display: grid;
+  gap: 10px;
+}
+
+.agenda-available {
+  margin-bottom: 0;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepper strong {
+  font-size: 1.15rem;
+  min-width: 24px;
+  text-align: center;
+}
+
+.agenda-team-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agenda-add-collab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.agenda-add-collab input {
+  flex: 1 1 200px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.agenda-capacity {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
