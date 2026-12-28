@@ -1,0 +1,81 @@
+# Sistema de Manutenções
+
+> **Projeto vibe coded.** Este sistema foi criado por mim, Misael Rocha, em
+> parceria com uma IA (Mimo, assistente pessoal da Meta): eu descrevi o
+> problema, as regras do meu trabalho e fui testando e ajustando em conversa;
+> a IA escreveu o código. Faz parte do meu portfólio do que construo com IA —
+> sem fingir que digitei cada linha.
+
+Sistema web para gerir manutenções preventivas de alarme e combate a incêndio
+em várias unidades espalhadas pela região metropolitana de Belo Horizonte.
+Nasceu de uma necessidade real do meu trabalho: controlar quais unidades já
+foram visitadas no mês, quais estão vencendo, as pendências de cada visita e
+a melhor rota para atender cada grupo de unidades.
+
+> Nesta versão pública, os cadastros são **dados fictícios de exemplo**.
+> A versão de uso real roda com os dados verdadeiros da operação.
+
+## O que ele faz
+
+- **Painel do mês**: quantas manutenções existem, quantas já foram visitadas
+  no mês e quantas pendências estão abertas.
+- **Unidades agrupadas por rota**, com filtro por cliente e busca.
+- **Registro de visita** com data, observação e pendência opcional;
+  histórico completo por unidade.
+- **Pendências** que podem ser abertas, resolvidas e reabertas.
+- **Próximo vencimento** calculado a partir da última visita e da
+  periodicidade (mensal, trimestral etc.).
+- **Rota completa no Google Maps** por agrupamento: sai da sede, passa pelas
+  paradas na ordem cadastrada e volta.
+- **Envio da rota pelo WhatsApp**, com a lista de paradas, a situação de cada
+  unidade e o link da rota — por grupo, por unidade ou todas de uma vez.
+- **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria
+  o administrador, que cadastra o restante da equipe. Todo mundo vê e grava
+  nos mesmos dados, de qualquer dispositivo.
+
+## Stack
+
+- **Next.js** (App Router, TypeScript, React) — interface pensada primeiro
+  para celular, porque o uso é em campo.
+- **Postgres** (Supabase) via `pg`, com criação automática das tabelas e dos
+  cadastros de exemplo na primeira execução.
+- **Vercel** para hospedagem.
+- Autenticação própria: senha com hash scrypt + salt e cookie de sessão
+  `httpOnly` assinado com HMAC. Sem dependência de serviço externo de login.
+
+## Como rodar
+
+Pré-requisitos: Node 20+ e um banco Postgres (Supabase, Neon ou local).
+
+```bash
+npm install
+cp .env.example .env.local   # preencha DATABASE_URL e AUTH_SECRET
+npm run dev
+```
+
+Variáveis de ambiente:
+
+| Variável | Descrição |
+| --- | --- |
+| `DATABASE_URL` | URL de conexão do Postgres. Na Vercel, a integração do Supabase cria `POSTGRES_URL` e o sistema também a reconhece. |
+| `AUTH_SECRET` | Segredo de pelo menos 32 caracteres para assinar as sessões. |
+
+Na primeira abertura, o sistema cria as tabelas, insere os cadastros de
+exemplo e pede a criação da conta de administrador.
+
+## Como foi construído
+
+O processo foi conversacional, em etapas:
+
+1. Levantei as unidades atendidas e agrupei por proximidade para formar as
+   rotas.
+2. A IA montou uma primeira versão do sistema para eu testar o fluxo
+   (painel, visitas, pendências).
+3. Pedi os links de rota por agrupamento e o envio direto para o WhatsApp.
+4. Para a equipe usar junto, migramos para uma versão web com banco
+   compartilhado e login, publicada na Vercel com Supabase.
+5. Ajustes finos vieram do uso: vencimentos, histórico, gestão de usuários.
+
+O que eu fiz: o problema, os dados, as regras, os testes e as decisões.
+O que a IA fez: o código, a estrutura e a publicação. É assim que pretendo
+seguir construindo — e este repositório é o registro disso.

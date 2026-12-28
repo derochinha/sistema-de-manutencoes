@@ -1,0 +1,64 @@
+export type ClientKind = "rede-a" | "rede-b";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+export interface Visit {
+  id: number;
+  unitId: number;
+  /** Data da visita no formato AAAA-MM-DD. */
+  visitDate: string;
+  notes: string | null;
+  createdAt: string;
+  createdByName: string | null;
+}
+
+export interface Pendency {
+  id: number;
+  unitId: number;
+  visitId: number | null;
+  description: string;
+  status: "open" | "resolved";
+  createdAt: string;
+  resolvedAt: string | null;
+  createdByName: string | null;
+}
+
+export interface Unit {
+  id: number;
+  name: string;
+  client: ClientKind;
+  legalName: string | null;
+  cnpj: string | null;
+  address: string;
+  city: string;
+  routeGroup: string;
+  routeNote: string | null;
+  frequencyMonths: number;
+  serviceType: string | null;
+  serviceMinutes: number | null;
+  bestTime: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  notes: string | null;
+  active: boolean;
+  sortOrder: number;
+  visits: Visit[];
+  pendencies: Pendency[];
+}
+
+export interface AppState {
+  user: User;
+  units: Unit[];
+}
+
+export interface AuthStatus {
+  configured: boolean;
+  needsSetup: boolean;
+  user: User | null;
+}

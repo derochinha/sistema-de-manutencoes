@@ -1,0 +1,206 @@
+import { Pool, type PoolClient } from "pg";
+import { SEED_UNITS } from "./seed";
+
+/**
+ * Configuração do ambiente. O sistema só funciona com uma URL de Postgres
+ * e AUTH_SECRET definidos; sem eles, as APIs respondem com uma mensagem
+ * clara de configuração (sem vazar detalhes internos).
+ *
+ * A URL pode vir de DATABASE_URL (Neon e afins) ou das variáveis que a
+ * integração do Supabase cria na Vercel (POSTGRES_URL e variantes).
+ */
+function databaseUrl(): string | undefined {
+  return (
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    undefined
+  );
+}
+
+export function isConfigured(): boolean {
+  const secret = process.env.AUTH_SECRET ?? "";
+  return Boolean(databaseUrl()) && secret.length >= 16;
+}
+
+export class ConfigError extends Error {
+  constructor() {
+    super("Sistema ainda não configurado.");
+    this.name = "ConfigError";
+  }
+}
+
+let pool: Pool | null = null;
+
+function getPool(): Pool {
+  if (!isConfigured()) throw new ConfigError();
+  if (pool) return pool;
+
+  const rawUrl = databaseUrl() as string;
+  const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(rawUrl);
+  const sslDisabled = /sslmode=disable/.test(rawUrl);
+
+  // O sslmode da URL (ex.: sslmode=require do Supabase) faz o pg verificar
+  // a cadeia inteira e rejeitar o certificado do pooler. Removemos o
+  // parâmetro e controlamos o TLS pela opção ssl abaixo.
+  let url = rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("uselibpqcompat");
+    url = parsed.toString();
+  } catch {
+    // URL fora do padrão: usa como veio.
+  }
+
+  pool = new Pool({
+    connectionString: url,
+    // Bancos hospedados (Neon e afins) exigem TLS; Postgres local, não.
+    ssl: isLocal || sslDisabled ? false : { rejectUnauthorized: false },
+    max: 5,
+  });
+  return pool;
+}
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS units (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  client TEXT NOT NULL CHECK (client IN ('rede-a', 'rede-b')),
+  legal_name TEXT,
+  cnpj TEXT,
+  address TEXT NOT NULL,
+  city TEXT NOT NULL,
+  route_group TEXT NOT NULL,
+  route_note TEXT,
+  frequency_months INTEGER NOT NULL DEFAULT 1 CHECK (frequency_months >= 1),
+  service_type TEXT,
+  service_minutes INTEGER CHECK (service_minutes IS NULL OR service_minutes >= 0),
+  best_time TEXT,
+  contact_name TEXT,
+  contact_phone TEXT,
+  notes TEXT,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  visit_date DATE NOT NULL,
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pendencies (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_visits_unit ON visits(unit_id, visit_date DESC);
+CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
+`;
+
+let readyPromise: Promise<void> | null = null;
+
+/**
+ * Garante tabelas criadas e os cadastros de exemplo inseridos.
+ * Idempotente: roda uma vez por processo; o seed só entra se a tabela
+ * de unidades estiver vazia, então nunca duplica em execuções seguintes.
+ * Um advisory lock evita corrida entre instâncias serverless na estreia.
+ */
+export function ensureDb(): Promise<void> {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      const client = await getPool().connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(727001)");
+        await client.query(SCHEMA_SQL);
+
+        const { rows } = await client.query<{ count: string }>(
+          "SELECT COUNT(*)::text AS count FROM units",
+        );
+        if (Number(rows[0].count) === 0) {
+          for (const [index, unit] of SEED_UNITS.entries()) {
+            await client.query(
+              `INSERT INTO units
+                 (name, client, legal_name, cnpj, address, city, route_group,
+                  route_note, frequency_months, contact_name, contact_phone,
+                  notes, sort_order)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+              [
+                unit.name,
+                unit.client,
+                unit.legalName,
+                unit.cnpj,
+                unit.address,
+                unit.city,
+                unit.routeGroup,
+                unit.routeNote,
+                unit.frequencyMonths,
+                unit.contactName,
+                unit.contactPhone,
+                unit.notes,
+                index,
+              ],
+            );
+          }
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        readyPromise = null; // permite tentar de novo na próxima requisição
+        throw error;
+      } finally {
+        client.release();
+      }
+    })();
+  }
+  return readyPromise;
+}
+
+export async function query<T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  await ensureDb();
+  const result = await getPool().query(text, params as never[]);
+  return result.rows as T[];
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  await ensureDb();
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

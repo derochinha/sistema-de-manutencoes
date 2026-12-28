@@ -1,0 +1,91 @@
+import { query } from "./db";
+import type { Pendency, Unit, Visit } from "./types";
+
+type Row = Record<string, unknown>;
+
+function toIso(value: unknown): string {
+  return new Date(value as string).toISOString();
+}
+
+function toDateOnly(value: unknown): string {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+export async function loadUnits(): Promise<Unit[]> {
+  const [unitRows, visitRows, pendencyRows] = await Promise.all([
+    query(
+      `SELECT * FROM units WHERE active = TRUE
+        ORDER BY sort_order ASC, id ASC`,
+    ),
+    query(
+      `SELECT v.id, v.unit_id, v.visit_date, v.notes, v.created_at,
+              u.name AS created_by_name
+         FROM visits v
+         LEFT JOIN users u ON u.id = v.created_by
+        ORDER BY v.visit_date DESC, v.id DESC`,
+    ),
+    query(
+      `SELECT p.id, p.unit_id, p.visit_id, p.description, p.status,
+              p.created_at, p.resolved_at, u.name AS created_by_name
+         FROM pendencies p
+         LEFT JOIN users u ON u.id = p.created_by
+        ORDER BY (p.status = 'open') DESC, p.created_at DESC`,
+    ),
+  ]);
+
+  const visitsByUnit = new Map<number, Visit[]>();
+  for (const row of visitRows as Row[]) {
+    const visit: Visit = {
+      id: row.id as number,
+      unitId: row.unit_id as number,
+      visitDate: toDateOnly(row.visit_date),
+      notes: (row.notes as string | null) ?? null,
+      createdAt: toIso(row.created_at),
+      createdByName: (row.created_by_name as string | null) ?? null,
+    };
+    const list = visitsByUnit.get(visit.unitId) ?? [];
+    list.push(visit);
+    visitsByUnit.set(visit.unitId, list);
+  }
+
+  const pendenciesByUnit = new Map<number, Pendency[]>();
+  for (const row of pendencyRows as Row[]) {
+    const pendency: Pendency = {
+      id: row.id as number,
+      unitId: row.unit_id as number,
+      visitId: (row.visit_id as number | null) ?? null,
+      description: row.description as string,
+      status: row.status as Pendency["status"],
+      createdAt: toIso(row.created_at),
+      resolvedAt: row.resolved_at ? toIso(row.resolved_at) : null,
+      createdByName: (row.created_by_name as string | null) ?? null,
+    };
+    const list = pendenciesByUnit.get(pendency.unitId) ?? [];
+    list.push(pendency);
+    pendenciesByUnit.set(pendency.unitId, list);
+  }
+
+  return (unitRows as Row[]).map((row) => ({
+    id: row.id as number,
+    name: row.name as string,
+    client: row.client as Unit["client"],
+    legalName: (row.legal_name as string | null) ?? null,
+    cnpj: (row.cnpj as string | null) ?? null,
+    address: row.address as string,
+    city: row.city as string,
+    routeGroup: row.route_group as string,
+    routeNote: (row.route_note as string | null) ?? null,
+    frequencyMonths: row.frequency_months as number,
+    serviceType: (row.service_type as string | null) ?? null,
+    serviceMinutes: (row.service_minutes as number | null) ?? null,
+    bestTime: (row.best_time as string | null) ?? null,
+    contactName: (row.contact_name as string | null) ?? null,
+    contactPhone: (row.contact_phone as string | null) ?? null,
+    notes: (row.notes as string | null) ?? null,
+    active: row.active as boolean,
+    sortOrder: row.sort_order as number,
+    visits: visitsByUnit.get(row.id as number) ?? [],
+    pendencies: pendenciesByUnit.get(row.id as number) ?? [],
+  }));
+}
