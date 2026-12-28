@@ -10,6 +10,7 @@ export interface SeedUnit {
   routeGroup: string;
   routeNote: string | null;
   frequencyMonths: number;
+  serviceType: string | null;
   contactName: string | null;
   contactPhone: string | null;
   notes: string | null;
@@ -41,6 +42,7 @@ function exemplo(
     routeGroup,
     routeNote,
     frequencyMonths,
+    serviceType: SERVICE_TYPES[name] ?? null,
     contactName: null,
     contactPhone: null,
     notes: null,
@@ -50,6 +52,20 @@ function exemplo(
 }
 
 const BH = "Belo Horizonte/MG";
+
+/** Tipos de serviço fictícios de exemplo. */
+export const SERVICE_TYPES: Record<string, string> = {
+  "Unidade Centro": "Casa de Bombas + Central de Alarme",
+  "Unidade Savassi": "Apenas Central de Alarme",
+  "Unidade Lourdes": "Apenas Casa de Bombas",
+  "Unidade Pampulha": "Casa de Bombas + Central de Alarme",
+  "Unidade Venda Nova": "Casa de Bombas + Central de Alarme",
+  "Unidade Eldorado": "Apenas Casa de Bombas",
+  "Unidade Barreiro": "Apenas Casa de Bombas",
+  "Galpão Logístico Alfa": "Casa de Bombas + Central de Alarme",
+  "Galpão Logístico Beta": "Apenas Central de Alarme",
+  "Shopping Modelo": "Casa de Bombas + Central de Alarme",
+};
 
 /** Coordenadas fictícias de exemplo, coerentes com os bairros citados. */
 const COORDS: Record<string, [number, number]> = {

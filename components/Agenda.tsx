@@ -123,7 +123,10 @@ export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
     let totalMinutes = 0;
     for (const item of list) {
       const unit = unitById.get(item.unitId);
-      const service = unit?.serviceMinutes ?? 40;
+      const type = (unit?.serviceType ?? "").toLowerCase();
+      const service =
+        unit?.serviceMinutes ??
+        (type.includes("alarme") && type.includes("bomba") ? 60 : 40);
       const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
       day.units += 1;
       day.minutes += service;
@@ -359,7 +362,7 @@ export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
             <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo e menos dias de rota; com 1, os dias se espalham mais pela quinzena.</li>
             <li>Se a capacidade não couber na quinzena, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de vazar para a segunda quinzena.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
-            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro ou 40 min estimados quando em branco). Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
+            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
           </ul>

@@ -39,7 +39,10 @@ a melhor rota para atender cada grupo de unidades.
   parâmetro de capacidade (sem nomes): controla quantas rotas/unidades cabem
   por dia e por período conforme a carga estimada (deslocamento + tempo de
   atendimento do cadastro); se não couber na quinzena, o plano compacta e
-  avisa na tela em vez de vazar para a segunda quinzena. Edição livre de
+  avisa na tela em vez de vazar para a segunda quinzena. Sem tempo de
+  atendimento cadastrado, a carga estima pelo tipo de serviço da unidade
+  ("Casa de Bombas + Central de Alarme", "Apenas Central de Alarme" ou
+  "Apenas Casa de Bombas"). Edição livre de
   data, período e observação — item editado vira manual e não é sobrescrito
   ao regenerar; registrar a visita marca o item como concluído.
 - **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria

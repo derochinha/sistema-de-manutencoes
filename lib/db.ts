@@ -1,5 +1,5 @@
 import { Pool, type PoolClient } from "pg";
-import { SEED_UNITS } from "./seed";
+import { SEED_UNITS, SERVICE_TYPES } from "./seed";
 import { generatePlanInTx } from "./agenda";
 
 /**
@@ -183,9 +183,9 @@ export function ensureDb(): Promise<void> {
             await client.query(
               `INSERT INTO units
                  (name, client, legal_name, cnpj, address, city, route_group,
-                  route_note, frequency_months, contact_name, contact_phone,
-                  notes, sort_order, lat, lng)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+                  route_note, frequency_months, service_type, contact_name,
+                  contact_phone, notes, sort_order, lat, lng)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
               [
                 unit.name,
                 unit.client,
@@ -196,6 +196,7 @@ export function ensureDb(): Promise<void> {
                 unit.routeGroup,
                 unit.routeNote,
                 unit.frequencyMonths,
+                unit.serviceType,
                 unit.contactName,
                 unit.contactPhone,
                 unit.notes,
@@ -215,6 +216,24 @@ export function ensureDb(): Promise<void> {
               [unit.lat, unit.lng, unit.name],
             );
           }
+        }
+        // Backfill dos tipos de serviço de exemplo, uma única vez
+        // (marcador próprio): só preenche onde está vazio.
+        const serviceTypesSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'service_types_exemplo_v1'",
+        );
+        if (!serviceTypesSeeded.rows.length) {
+          for (const [name, serviceType] of Object.entries(SERVICE_TYPES)) {
+            await client.query(
+              `UPDATE units SET service_type = $1
+                WHERE name = $2
+                  AND (service_type IS NULL OR btrim(service_type) = '')`,
+              [serviceType, name],
+            );
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('service_types_exemplo_v1', 'done') ON CONFLICT (key) DO NOTHING",
+          );
         }
         // Planejamento de janeiro/2027, uma única vez por versão:
         // a v1 espalhava pelo mês inteiro com colaboradores nomeados;

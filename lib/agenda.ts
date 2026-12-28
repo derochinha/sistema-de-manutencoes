@@ -19,8 +19,10 @@
  *   com os grupos mais pesados de manhã.
  * - Carga estimada por grupo = deslocamento do routeNote (ida/volta à
  *   sede) + atendimento por unidade (service_minutes quando preenchido;
- *   sem preenchimento, assume 40 min por unidade — estimativa ajustável
- *   ao preencher o tempo real no cadastro da unidade).
+ *   sem preenchimento, estima pelo tipo de serviço: 60 min para
+ *   "Casa de Bombas + Central de Alarme", 40 min para "Apenas Central
+ *   de Alarme", "Apenas Casa de Bombas" ou tipo em branco —
+ *   estimativas ajustáveis ao preencher o tempo real no cadastro).
  * - Periodicidade: mensais entram todo mês; unidades com frequência
  *   maior (ex.: trimestral) só entram se nunca foram visitadas ou se o
  *   vencimento cair até o fim do mês planejado.
@@ -38,6 +40,7 @@ export interface PlanUnit {
   sortOrder: number;
   frequencyMonths: number;
   serviceMinutes: number | null;
+  serviceType: string | null;
   bestTime: string | null;
   routeNote: string | null;
   /** Última visita registrada (AAAA-MM-DD) ou null. */
@@ -81,6 +84,24 @@ export interface PlanResult {
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
+/** Estimativa quando há os dois sistemas (alarme + casa de bombas). */
+export const BOTH_SYSTEMS_SERVICE_MINUTES = 60;
+
+/**
+ * Tempo de atendimento usado na carga estimada: o tempo do cadastro,
+ * quando preenchido; senão, estimativa pelo tipo de serviço (60 min
+ * para os dois sistemas, 40 min para um só ou tipo em branco).
+ * São estimativas até os tempos reais serem informados.
+ */
+export function estimatedServiceMinutes(unit: {
+  serviceMinutes: number | null;
+  serviceType: string | null;
+}): number {
+  if (unit.serviceMinutes !== null) return unit.serviceMinutes;
+  const type = (unit.serviceType ?? "").toLowerCase();
+  const both = type.includes("alarme") && type.includes("bomba");
+  return both ? BOTH_SYSTEMS_SERVICE_MINUTES : DEFAULT_SERVICE_MINUTES;
+}
 export const DEFAULT_TRAVEL_MINUTES = 45;
 export const PERIOD_CAPACITY_MINUTES = 240;
 
@@ -244,7 +265,7 @@ export function planMonth(
       );
       const travel = Math.max(...sorted.map((u) => travelMinutes(u.routeNote)));
       const service = sorted.reduce(
-        (sum, u) => sum + (u.serviceMinutes ?? DEFAULT_SERVICE_MINUTES),
+        (sum, u) => sum + estimatedServiceMinutes(u),
         0,
       );
       return {
@@ -487,7 +508,7 @@ async function loadPlanUnits(
   const [start, end] = monthRange(year, month);
   const { rows } = await client.query(
     `SELECT un.id, un.name, un.route_group, un.sort_order,
-            un.frequency_months, un.service_minutes, un.best_time,
+            un.frequency_months, un.service_minutes, un.service_type, un.best_time,
             un.route_note,
             (SELECT MAX(v.visit_date) FROM visits v
               WHERE v.unit_id = un.id) AS last_visit,
@@ -510,6 +531,7 @@ async function loadPlanUnits(
     frequencyMonths: row.frequency_months as number,
     serviceMinutes:
       row.service_minutes === null ? null : Number(row.service_minutes),
+    serviceType: (row.service_type as string | null) ?? null,
     bestTime: (row.best_time as string | null) ?? null,
     routeNote: (row.route_note as string | null) ?? null,
     lastVisitDate: row.last_visit ? toDateOnly(row.last_visit) : null,
@@ -542,10 +564,11 @@ export async function generatePlanInTx(
     period: string;
     route_group: string;
     service_minutes: number | null;
+    service_type: string | null;
     route_note: string | null;
   }>(
     `SELECT a.unit_id, a.planned_date, a.period,
-            un.route_group, un.service_minutes, un.route_note
+            un.route_group, un.service_minutes, un.service_type, un.route_note
        FROM agenda_items a
        JOIN units un ON un.id = a.unit_id
       WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
@@ -562,10 +585,11 @@ export async function generatePlanInTx(
     const key = `${date}:${row.period}`;
     const slot = manualOccupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
     slot.units += 1;
-    slot.minutes +=
-      row.service_minutes === null
-        ? DEFAULT_SERVICE_MINUTES
-        : Number(row.service_minutes);
+    slot.minutes += estimatedServiceMinutes({
+      serviceMinutes:
+        row.service_minutes === null ? null : Number(row.service_minutes),
+      serviceType: row.service_type,
+    });
     const groupKey = `${key}:${row.route_group}`;
     if (!seenManualGroup.has(groupKey)) {
       seenManualGroup.add(groupKey);

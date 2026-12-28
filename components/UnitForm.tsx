@@ -165,11 +165,27 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
         </label>
         <label className="field">
           <span>Tipo de serviço</span>
-          <input
+          <select
             value={values.serviceType}
             onChange={(e) => set("serviceType", e.target.value)}
-            placeholder="Ex.: central de alarme, casa de bombas, ambos"
-          />
+          >
+            <option value="">Não informado</option>
+            <option value="Casa de Bombas + Central de Alarme">
+              Casa de Bombas + Central de Alarme
+            </option>
+            <option value="Apenas Central de Alarme">
+              Apenas Central de Alarme
+            </option>
+            <option value="Apenas Casa de Bombas">Apenas Casa de Bombas</option>
+            {values.serviceType &&
+              ![
+                "Casa de Bombas + Central de Alarme",
+                "Apenas Central de Alarme",
+                "Apenas Casa de Bombas",
+              ].includes(values.serviceType) && (
+                <option value={values.serviceType}>{values.serviceType}</option>
+              )}
+          </select>
         </label>
       </div>
       <div className="field-row">
