@@ -48,6 +48,9 @@ export interface Unit {
   notes: string | null;
   active: boolean;
   sortOrder: number;
+  /** Coordenadas para o mapa impresso (opcionais). */
+  lat: number | null;
+  lng: number | null;
   visits: Visit[];
   pendencies: Pendency[];
 }

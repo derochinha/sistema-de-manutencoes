@@ -2,6 +2,9 @@ import type { Unit } from "./types";
 
 export const SEDE = "Rua Exemplo, 100, Centro, Belo Horizonte, MG";
 
+/** Coordenadas fictícias da sede de exemplo, para o mapa impresso. */
+export const SEDE_COORDS = { lat: -19.914, lng: -43.966 };
+
 /** Grupo cuja rota termina na última parada (última parada). */
 const TERMINA_NA_ULTIMA_PARADA = "Norte";
 

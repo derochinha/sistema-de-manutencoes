@@ -6,6 +6,7 @@ import { AuthForm, ConfigScreen } from "@/components/AuthScreens";
 import { UnitDetail } from "@/components/UnitDetail";
 import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/UnitForm";
 import { UsersPanel } from "@/components/UsersPanel";
+import { PrintBoard } from "@/components/PrintBoard";
 import {
   allRoutesWhatsappMessage,
   formatDate,
@@ -16,6 +17,8 @@ import {
   lastVisitDate,
   nextDueDate,
   openPendencies,
+  SEDE,
+  SEDE_COORDS,
   visitedInMonth,
   whatsappShareUrl,
 } from "@/lib/routes";
@@ -275,6 +278,9 @@ export default function HomePage() {
         >
           Enviar todas as rotas no WhatsApp
         </a>
+        <button className="btn" type="button" onClick={() => window.print()}>
+          Imprimir mapa/quadro
+        </button>
         <button className="btn primary" type="button" onClick={() => setAdding(true)}>
           Nova unidade/cliente
         </button>
@@ -407,6 +413,14 @@ export default function HomePage() {
           notify={notify}
         />
       )}
+
+      <PrintBoard
+        units={units}
+        today={today}
+        title="Manutenções Rede A + Rede B — Mapa de rotas e controle de visitas"
+        sede={{ label: "Sede", address: SEDE, lat: SEDE_COORDS.lat, lng: SEDE_COORDS.lng }}
+        clientLabel={(unit) => (unit.client === "rede-a" ? "Rede A" : "Rede B")}
+      />
 
       {toast && (
         <div className="toast" role="status">

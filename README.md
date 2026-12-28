@@ -6,8 +6,10 @@
 > a IA escreveu o código. Faz parte do meu portfólio do que construo com IA —
 > sem fingir que digitei cada linha.
 
-Sistema web para gerir manutenções preventivas de alarme e combate a incêndio
-em várias unidades espalhadas pela região metropolitana de Belo Horizonte.
+Sou Líder de Operações Técnicas na **Jumper Elétrica**, empresa de sistemas
+de alarme e combate a incêndio. Este é um sistema web para gerir as
+manutenções preventivas nas unidades dos nossos clientes, espalhadas pela
+região metropolitana de Belo Horizonte.
 Nasceu de uma necessidade real do meu trabalho: controlar quais unidades já
 foram visitadas no mês, quais estão vencendo, as pendências de cada visita e
 a melhor rota para atender cada grupo de unidades.
@@ -29,6 +31,7 @@ a melhor rota para atender cada grupo de unidades.
   paradas na ordem cadastrada e volta.
 - **Envio da rota pelo WhatsApp**, com a lista de paradas, a situação de cada
   unidade e o link da rota — por grupo, por unidade ou todas de uma vez.
+- **Botão "Imprimir mapa/quadro"**: gera um quadro imprimível (paisagem) com mapa esquemático das rotas a partir das coordenadas cadastradas e checklist de visitas do mês, sem depender de serviços externos de mapa.
 - **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria
   o administrador, que cadastra o restante da equipe. Todo mundo vê e grava
   nos mesmos dados, de qualquer dispositivo.

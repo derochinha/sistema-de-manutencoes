@@ -85,6 +85,8 @@ export async function loadUnits(): Promise<Unit[]> {
     notes: (row.notes as string | null) ?? null,
     active: row.active as boolean,
     sortOrder: row.sort_order as number,
+    lat: row.lat === null || row.lat === undefined ? null : Number(row.lat),
+    lng: row.lng === null || row.lng === undefined ? null : Number(row.lng),
     visits: visitsByUnit.get(row.id as number) ?? [],
     pendencies: pendenciesByUnit.get(row.id as number) ?? [],
   }));

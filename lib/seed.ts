@@ -13,6 +13,8 @@ export interface SeedUnit {
   contactName: string | null;
   contactPhone: string | null;
   notes: string | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 /**
@@ -42,10 +44,28 @@ function exemplo(
     contactName: null,
     contactPhone: null,
     notes: null,
+    lat: COORDS[name]?.[0] ?? null,
+    lng: COORDS[name]?.[1] ?? null,
   };
 }
 
 const BH = "Belo Horizonte/MG";
+
+/** Coordenadas fictícias de exemplo, coerentes com os bairros citados. */
+const COORDS: Record<string, [number, number]> = {
+  "Unidade Centro": [-19.92, -43.94],
+  "Unidade Savassi": [-19.935, -43.933],
+  "Unidade Lourdes": [-19.93, -43.95],
+  "Unidade Pampulha": [-19.855, -43.97],
+  "Unidade Venda Nova": [-19.82, -43.95],
+  "Unidade Eldorado": [-19.94, -44.03],
+  "Unidade Barreiro": [-19.975, -44.01],
+  "Galpão Logístico Alfa": [-19.856, -44.064],
+  "Galpão Logístico Beta": [-19.857, -44.06],
+  "Shopping Modelo": [-19.95, -43.94],
+};
+
+
 
 export const SEED_UNITS: SeedUnit[] = [
   // Rede A — rota Centro

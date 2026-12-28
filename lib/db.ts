@@ -92,6 +92,8 @@ CREATE TABLE IF NOT EXISTS units (
   notes TEXT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -114,6 +116,9 @@ CREATE TABLE IF NOT EXISTS pendencies (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   resolved_at TIMESTAMPTZ
 );
+
+ALTER TABLE units ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 
 CREATE INDEX IF NOT EXISTS idx_visits_unit ON visits(unit_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
@@ -145,8 +150,8 @@ export function ensureDb(): Promise<void> {
               `INSERT INTO units
                  (name, client, legal_name, cnpj, address, city, route_group,
                   route_note, frequency_months, contact_name, contact_phone,
-                  notes, sort_order)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+                  notes, sort_order, lat, lng)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
               [
                 unit.name,
                 unit.client,
@@ -161,7 +166,18 @@ export function ensureDb(): Promise<void> {
                 unit.contactPhone,
                 unit.notes,
                 index,
+                unit.lat,
+                unit.lng,
               ],
+            );
+          }
+        }
+        // Backfill de coordenadas dos cadastros conhecidos (idempotente).
+        for (const unit of SEED_UNITS) {
+          if (unit.lat !== null && unit.lng !== null) {
+            await client.query(
+              "UPDATE units SET lat = $1, lng = $2 WHERE name = $3 AND (lat IS NULL OR lng IS NULL)",
+              [unit.lat, unit.lng, unit.name],
             );
           }
         }
