@@ -264,7 +264,6 @@ export default function HomePage() {
           units={units}
           today={today}
           notify={notify}
-          isAdmin={user.isAdmin}
           clientLabel={(unit) =>
             unit.client === "rede-a" ? "Rede A" : "Rede B"
           }

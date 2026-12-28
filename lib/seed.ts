@@ -88,4 +88,3 @@ export const SEED_UNITS: SeedUnit[] = [
 ];
 
 /** Equipe técnica de exemplo (editável na tela da agenda). */
-export const SEED_COLLABORATORS: string[] = ["Colaborador A", "Colaborador B"];

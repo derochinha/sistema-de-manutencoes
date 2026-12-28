@@ -2,14 +2,18 @@
  * Planejamento mensal automático da agenda de manutenções.
  *
  * Regras (resumidas também na tela da agenda):
- * - Só dias úteis (seg–sex), fora dos feriados nacionais.
+ * - TODAS as manutenções na PRIMEIRA QUINZENA do mês (dias 1–15), só em
+ *   dias úteis (seg–sex) fora dos feriados nacionais. O automático nunca
+ *   agenda depois do dia 15; edição manual continua livre para qualquer dia.
  * - Todas as paradas de um agrupamento na mesma data e período, na ordem
- *   cadastrada (uma ida só), com um responsável por rota.
- * - Responsivo ao nº de colaboradores disponíveis: rotas em paralelo no
- *   mesmo dia/período até esse limite, sem sobrepor o mesmo colaborador;
- *   carga (unidades + tempo estimado) equilibrada entre eles. Com 1
- *   colaborador o plano espalha mais os dias; com mais, compacta o mês
- *   mantendo os dias de rota espalhados pelas semanas.
+ *   cadastrada (uma ida só).
+ * - O nº de colaboradores é só um PARÂMETRO DE CAPACIDADE (sem nomes):
+ *   controla quantas rotas/unidades cabem por dia e por período, com base
+ *   na carga estimada (deslocamento + atendimento, usando os tempos do
+ *   cadastro quando preenchidos). Normalmente até esse nº de rotas por
+ *   dia, espalhadas pelos dias úteis da quinzena; se não couber, compacta
+ *   com mais de um agrupamento por dia em períodos distintos e, se ainda
+ *   assim passar da capacidade, avisa em vez de vazar para a 2ª quinzena.
  * - Período: respeita o "melhor horário" da maioria do grupo quando
  *   preenchido; sem preenchimento, alterna manhã/tarde entre os grupos,
  *   com os grupos mais pesados de manhã.
@@ -50,17 +54,30 @@ export interface PlannedItem {
   period: AgendaPeriod;
   /** Carga estimada do grupo naquele dia, em minutos. */
   groupLoadMinutes: number;
-  /** Responsável pela rota (null se não houver colaboradores). */
-  collaboratorId: number | null;
+}
+
+/** Ocupação já existente num período, vinda de itens manuais. */
+export interface SlotOccupancy {
+  routes: number;
+  units: number;
+  minutes: number;
 }
 
 export interface PlanOptions {
-  /** Colaboradores disponíveis, em ordem de preferência. */
-  collaboratorIds?: number[];
-  /** Slots já ocupados por itens manuais: "data:periodo:colaboradorId". */
-  occupiedSlots?: Set<string>;
-  /** Carga manual já atribuída por colaborador (minutos estimados). */
-  manualLoadByCollaborator?: Map<number, number>;
+  /** Nº de colaboradores disponíveis: parâmetro de capacidade (sem nomes). */
+  capacityCollaborators?: number;
+  /** Ocupação manual por "data:periodo". */
+  manualOccupancy?: Map<string, SlotOccupancy>;
+  /** Agrupamentos manuais já presentes por data. */
+  manualGroupsPerDay?: Map<string, number>;
+}
+
+export interface PlanResult {
+  items: PlannedItem[];
+  /** Aviso quando a capacidade não coube na primeira quinzena. */
+  warning: string | null;
+  /** Agrupamentos colocados acima da capacidade estimada. */
+  overflowGroups: number;
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
@@ -122,12 +139,15 @@ export function nationalHolidays(year: number): Set<string> {
   return new Set([...fixed, ...movable]);
 }
 
-/** Dias úteis do mês (seg–sex, sem feriado nacional), em ordem. */
-export function workdaysOfMonth(year: number, month: number): string[] {
+/**
+ * Dias úteis da PRIMEIRA QUINZENA do mês (dias 1–15, seg–sex, sem
+ * feriado nacional), em ordem. É só nesses dias que o planejamento
+ * automático agenda.
+ */
+export function workdaysOfFirstFortnight(year: number, month: number): string[] {
   const holidays = nationalHolidays(year);
   const days: string[] = [];
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  for (let day = 1; day <= lastDay; day++) {
+  for (let day = 1; day <= 15; day++) {
     const date = new Date(Date.UTC(year, month - 1, day));
     const dow = date.getUTCDay();
     if (dow === 0 || dow === 6) continue;
@@ -195,7 +215,7 @@ export function planMonth(
   todayIso: string,
   excludeUnitIds: Set<number> = new Set(),
   options: PlanOptions = {},
-): PlannedItem[] {
+): PlanResult {
   const monthEnd = toIsoDate(
     year,
     month,
@@ -237,24 +257,45 @@ export function planMonth(
     })
     .sort((a, b) => a.firstSortOrder - b.firstSortOrder);
 
-  if (groups.length === 0) return [];
+  if (groups.length === 0) {
+    return { items: [], warning: null, overflowGroups: 0 };
+  }
 
-  const isCurrentMonth =
-    todayIso.slice(0, 7) === `${year}-${pad(month)}`;
-  let days = workdaysOfMonth(year, month);
+  // Primeira quinzena: dias úteis de 1 a 15. No mês corrente, nunca no
+  // passado — se a quinzena já passou, avisa em vez de vazar para depois.
+  const isCurrentMonth = todayIso.slice(0, 7) === `${year}-${pad(month)}`;
+  let days = workdaysOfFirstFortnight(year, month);
   if (isCurrentMonth) days = days.filter((day) => day >= todayIso);
-  if (days.length === 0) return [];
+  if (days.length === 0) {
+    return {
+      items: [],
+      warning:
+        "Não há dias úteis restantes na primeira quinzena deste mês, " +
+        "então nada foi agendado automaticamente. Adicione os itens " +
+        "manualmente ou gere o planejamento do próximo mês.",
+      overflowGroups: groups.length,
+    };
+  }
 
-  // Dias de rota: com C colaboradores, até C rotas em paralelo por dia.
-  // Os dias são espalhados pelas semanas do mês.
-  const collaboratorIds =
-    options.collaboratorIds && options.collaboratorIds.length
-      ? options.collaboratorIds
-      : [null as unknown as number];
-  const capacityPerDay = collaboratorIds.length;
+  // Capacidade: o nº de colaboradores é só um parâmetro (sem nomes).
+  // Normal: até esse nº de rotas por dia, espalhadas pela quinzena.
+  // Se não couber nos dias úteis da quinzena, compacta até o dobro
+  // (um agrupamento por período para cada colaborador); acima disso,
+  // coloca mesmo assim dentro da quinzena e avisa.
+  const capacity = Math.max(
+    1,
+    Math.floor(options.capacityCollaborators ?? 2) || 1,
+  );
+  let groupsPerDayCap = capacity;
+  if (Math.ceil(groups.length / groupsPerDayCap) > days.length) {
+    groupsPerDayCap = capacity * 2;
+  }
+  if (Math.ceil(groups.length / groupsPerDayCap) > days.length) {
+    groupsPerDayCap = Math.ceil(groups.length / days.length);
+  }
   const routeDaysNeeded = Math.min(
     days.length,
-    Math.ceil(groups.length / capacityPerDay),
+    Math.ceil(groups.length / groupsPerDayCap),
   );
   const chosenDays: string[] = [];
   {
@@ -292,17 +333,30 @@ export function planMonth(
     }
   }
 
-  // Atribuição gulosa do grupo mais pesado para o mais leve: escolhe o
-  // (dia, período, colaborador) que equilibra a carga total, respeitando
-  // o limite de rotas paralelas por dia e sem sobrepor colaborador.
-  const occupied = new Set(options.occupiedSlots ?? []);
-  const loadByCollaborator = new Map<number, number>(
-    options.manualLoadByCollaborator ?? [],
+  // Atribuição gulosa do grupo mais pesado para o mais leve, equilibrando
+  // unidades e carga estimada por dia/período. Níveis (tier):
+  // 0 = dentro da capacidade (rotas e minutos do período);
+  // 1 = rotas ok, minutos do período acima do estimado;
+  // 2 = compactação (mais rotas no dia, em períodos distintos);
+  // 3 = acima da capacidade — fica na quinzena, mas gera aviso.
+  const occupancy = new Map<string, SlotOccupancy>();
+  for (const [key, value] of options.manualOccupancy ?? []) {
+    occupancy.set(key, { ...value });
+  }
+  const groupsPerDay = new Map<string, number>(
+    options.manualGroupsPerDay ?? [],
   );
-  const groupsPerDay = new Map<string, number>();
+  const dayMinutes = new Map<string, number>();
+  const dayUnits = new Map<string, number>();
+  for (const [key, value] of occupancy) {
+    const date = key.slice(0, 10);
+    dayMinutes.set(date, (dayMinutes.get(date) ?? 0) + value.minutes);
+    dayUnits.set(date, (dayUnits.get(date) ?? 0) + value.units);
+  }
+  const periodMinuteCap = capacity * PERIOD_CAPACITY_MINUTES;
   const assignment = new Map<
     string,
-    { date: string; period: AgendaPeriod; collaboratorId: number | null }
+    { date: string; period: AgendaPeriod; tier: number }
   >();
 
   for (const group of byLoad) {
@@ -312,61 +366,78 @@ export function planMonth(
     let best: {
       date: string;
       period: AgendaPeriod;
-      collaboratorId: number | null;
+      tier: number;
       score: number;
     } | null = null;
 
     for (const date of chosenDays) {
-      if ((groupsPerDay.get(date) ?? 0) >= capacityPerDay) continue;
+      const dayGroups = groupsPerDay.get(date) ?? 0;
       for (const period of periods) {
-        for (const collaboratorId of collaboratorIds) {
-          if (
-            collaboratorId !== null &&
-            occupied.has(`${date}:${period}:${collaboratorId}`)
-          ) {
-            continue;
-          }
-          const currentLoad =
-            collaboratorId === null
-              ? 0
-              : (loadByCollaborator.get(collaboratorId) ?? 0);
-          // Menor carga resultante vence; desempate: período preferido,
-          // dia com menos rotas e dia mais cedo.
-          const sameDay =
-            collaboratorId !== null &&
-            (occupied.has(`${date}:manha:${collaboratorId}`) ||
-              occupied.has(`${date}:tarde:${collaboratorId}`));
-          const score =
-            (currentLoad + group.loadMinutes) * 1000 +
-            (period === preferred ? 0 : 400) +
-            (sameDay ? 300 : 0) +
-            (groupsPerDay.get(date) ?? 0) * 10 +
-            chosenDays.indexOf(date);
-          if (!best || score < best.score) {
-            best = { date, period, collaboratorId, score };
-          }
+        const slot = occupancy.get(`${date}:${period}`) ?? {
+          routes: 0,
+          units: 0,
+          minutes: 0,
+        };
+        const routesOk = slot.routes < capacity;
+        const minutesOk =
+          slot.minutes + group.loadMinutes <=
+          Math.max(periodMinuteCap, group.loadMinutes);
+        let tier: number;
+        if (dayGroups < groupsPerDayCap && routesOk && minutesOk) tier = 0;
+        else if (dayGroups < groupsPerDayCap && routesOk) tier = 1;
+        else if (dayGroups < capacity * 2 && routesOk) tier = 2;
+        else tier = 3;
+        // Dentro do nível: período preferido, dia com menos carga e
+        // menos unidades, e dia mais cedo — nessa ordem de peso.
+        const score =
+          tier * 10_000_000 +
+          (period === preferred ? 0 : 100_000) +
+          ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
+          ((dayUnits.get(date) ?? 0) + group.units.length) * 100 +
+          chosenDays.indexOf(date);
+        if (!best || score < best.score) {
+          best = { date, period, tier, score };
         }
       }
     }
-    // Mês corrente muito avançado: reaproveita o último dia disponível.
-    if (!best) {
-      best = {
-        date: days[days.length - 1],
-        period: preferred,
-        collaboratorId: collaboratorIds[0],
-        score: 0,
-      };
-    }
-    assignment.set(group.routeGroup, best);
-    groupsPerDay.set(best.date, (groupsPerDay.get(best.date) ?? 0) + 1);
-    if (best.collaboratorId !== null) {
-      occupied.add(`${best.date}:${best.period}:${best.collaboratorId}`);
-      loadByCollaborator.set(
-        best.collaboratorId,
-        (loadByCollaborator.get(best.collaboratorId) ?? 0) + group.loadMinutes,
-      );
-    }
+    // chosenDays nunca é vazio aqui, então best sempre existe.
+    const chosen = best as { date: string; period: AgendaPeriod; tier: number };
+    assignment.set(group.routeGroup, chosen);
+    groupsPerDay.set(chosen.date, (groupsPerDay.get(chosen.date) ?? 0) + 1);
+    const key = `${chosen.date}:${chosen.period}`;
+    const slot = occupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
+    slot.routes += 1;
+    slot.units += group.units.length;
+    slot.minutes += group.loadMinutes;
+    occupancy.set(key, slot);
+    dayMinutes.set(
+      chosen.date,
+      (dayMinutes.get(chosen.date) ?? 0) + group.loadMinutes,
+    );
+    dayUnits.set(
+      chosen.date,
+      (dayUnits.get(chosen.date) ?? 0) + group.units.length,
+    );
   }
+
+  const overflowGroups = groups.filter((group) => {
+    const slot = assignment.get(group.routeGroup);
+    return (
+      (slot !== undefined && slot.tier >= 1) ||
+      // Um agrupamento sozinho acima de um dia inteiro de capacidade
+      // também é aperto, mesmo cabendo nos dias da quinzena.
+      group.loadMinutes > capacity * PERIOD_CAPACITY_MINUTES * 2
+    );
+  }).length;
+  const warning =
+    overflowGroups > 0
+      ? `A capacidade de ${capacity} colaborador${capacity > 1 ? "es" : ""} ` +
+        `não coube folgada na primeira quinzena: ${overflowGroups} ` +
+        `agrupamento${overflowGroups > 1 ? "s ficaram" : " ficou"} ` +
+        "compactado(s) dentro da quinzena, acima da capacidade estimada " +
+        "por dia/período. Aumente o nº de colaboradores ou mova itens " +
+        "manualmente se ficar pesado."
+      : null;
 
   const items: PlannedItem[] = [];
   for (const group of groups) {
@@ -380,15 +451,15 @@ export function planMonth(
         plannedDate: slot.date,
         period: slot.period,
         groupLoadMinutes: group.loadMinutes,
-        collaboratorId: slot.collaboratorId,
       });
     }
   }
-  return items.sort(
+  items.sort(
     (a, b) =>
       a.plannedDate.localeCompare(b.plannedDate) ||
       a.period.localeCompare(b.period),
   );
+  return { items, warning, overflowGroups };
 }
 
 /* ------------------------------------------------------------------ */
@@ -460,51 +531,60 @@ export async function generatePlanInTx(
 ): Promise<{
   created: number;
   preservedManual: number;
-  collaboratorsUsed: number;
+  capacityCollaborators: number;
+  warning: string | null;
+  overflowGroups: number;
 }> {
   const [start, end] = monthRange(year, month);
   const manual = await client.query<{
     unit_id: number;
     planned_date: unknown;
     period: string;
-    collaborator_id: number | null;
+    route_group: string;
+    service_minutes: number | null;
+    route_note: string | null;
   }>(
-    `SELECT unit_id, planned_date, period, collaborator_id
-       FROM agenda_items
-      WHERE planned_date >= $1::date AND planned_date <= $2::date
-        AND source = 'manual'`,
+    `SELECT a.unit_id, a.planned_date, a.period,
+            un.route_group, un.service_minutes, un.route_note
+       FROM agenda_items a
+       JOIN units un ON un.id = a.unit_id
+      WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
+        AND a.source = 'manual'`,
     [start, end],
   );
   const manualUnitIds = new Set(manual.rows.map((r) => r.unit_id));
-  const occupiedSlots = new Set<string>();
-  const manualLoad = new Map<number, number>();
+  // Ocupação dos itens manuais conta para a capacidade do dia/período.
+  const manualOccupancy = new Map<string, SlotOccupancy>();
+  const manualGroupsPerDay = new Map<string, number>();
+  const seenManualGroup = new Set<string>();
   for (const row of manual.rows) {
-    if (row.collaborator_id !== null) {
-      occupiedSlots.add(
-        `${toDateOnly(row.planned_date)}:${row.period}:${row.collaborator_id}`,
-      );
-      manualLoad.set(
-        row.collaborator_id,
-        (manualLoad.get(row.collaborator_id) ?? 0) + DEFAULT_SERVICE_MINUTES,
-      );
+    const date = toDateOnly(row.planned_date);
+    const key = `${date}:${row.period}`;
+    const slot = manualOccupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
+    slot.units += 1;
+    slot.minutes +=
+      row.service_minutes === null
+        ? DEFAULT_SERVICE_MINUTES
+        : Number(row.service_minutes);
+    const groupKey = `${key}:${row.route_group}`;
+    if (!seenManualGroup.has(groupKey)) {
+      seenManualGroup.add(groupKey);
+      slot.routes += 1;
+      slot.minutes += travelMinutes(row.route_note);
+      manualGroupsPerDay.set(date, (manualGroupsPerDay.get(date) ?? 0) + 1);
     }
+    manualOccupancy.set(key, slot);
   }
 
-  // Colaboradores disponíveis: os primeiros N ativos, conforme a
-  // configuração da tela da agenda (padrão 2).
+  // Nº de colaboradores: só parâmetro de capacidade (sem nomes),
+  // conforme a configuração da tela da agenda (padrão 2).
   const setting = await client.query<{ value: string | null }>(
     "SELECT value FROM app_meta WHERE key = 'agenda_available_collaborators'",
   );
-  const availableCount = Math.max(
+  const capacityCollaborators = Math.max(
     1,
     Number(setting.rows[0]?.value ?? 2) || 2,
   );
-  const collaborators = await client.query<{ id: number }>(
-    `SELECT id FROM collaborators WHERE active = TRUE
-      ORDER BY sort_order ASC, id ASC LIMIT $1`,
-    [availableCount],
-  );
-  const collaboratorIds = collaborators.rows.map((r) => r.id);
 
   await client.query(
     `DELETE FROM agenda_items
@@ -515,21 +595,23 @@ export async function generatePlanInTx(
 
   const units = await loadPlanUnits(client, year, month);
   const planned = planMonth(units, year, month, today, manualUnitIds, {
-    collaboratorIds,
-    occupiedSlots,
-    manualLoadByCollaborator: manualLoad,
+    capacityCollaborators,
+    manualOccupancy,
+    manualGroupsPerDay,
   });
-  for (const item of planned) {
+  for (const item of planned.items) {
     await client.query(
       `INSERT INTO agenda_items
-         (unit_id, planned_date, period, source, notes, created_by, collaborator_id)
-       VALUES ($1, $2, $3, 'auto', NULL, $4, $5)`,
-      [item.unitId, item.plannedDate, item.period, userId, item.collaboratorId],
+         (unit_id, planned_date, period, source, notes, created_by)
+       VALUES ($1, $2, $3, 'auto', NULL, $4)`,
+      [item.unitId, item.plannedDate, item.period, userId],
     );
   }
   return {
-    created: planned.length,
+    created: planned.items.length,
     preservedManual: manualUnitIds.size,
-    collaboratorsUsed: collaboratorIds.length,
+    capacityCollaborators,
+    warning: planned.warning,
+    overflowGroups: planned.overflowGroups,
   };
 }

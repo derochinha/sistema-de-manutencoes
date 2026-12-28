@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { formatDate } from "@/lib/routes";
-import type { AgendaItem, AgendaPeriod, Collaborator, Unit } from "@/lib/types";
+import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
 const MONTHS = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -46,7 +46,6 @@ interface AgendaProps {
   today: Date;
   notify: (message: string) => void;
   clientLabel: (unit: { client: Unit["client"] }) => string;
-  isAdmin: boolean;
 }
 
 type Sheet =
@@ -55,7 +54,7 @@ type Sheet =
   | { kind: "move-group"; routeGroup: string; date: string; period: AgendaPeriod }
   | null;
 
-export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaProps) {
+export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
   // No fim do mês, já abre no mês seguinte (planejamento).
   const initial = useMemo<[number, number]>(() => {
     const y = today.getFullYear();
@@ -64,9 +63,7 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
   }, [today]);
   const [[year, month], setYearMonth] = useState(initial);
   const [items, setItems] = useState<AgendaItem[] | null>(null);
-  const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [available, setAvailable] = useState(2);
-  const [newCollaborator, setNewCollaborator] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -77,17 +74,14 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
   const [formDate, setFormDate] = useState("");
   const [formPeriod, setFormPeriod] = useState<AgendaPeriod>("manha");
   const [formNotes, setFormNotes] = useState("");
-  const [formCollaboratorId, setFormCollaboratorId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
       const data = await api<{
         items: AgendaItem[];
-        collaborators: Collaborator[];
         availableCollaborators: number;
       }>(`/api/agenda?month=${monthKey(year, month)}`);
       setItems(data.items);
-      setCollaborators(data.collaborators);
       setAvailable(data.availableCollaborators);
       setError(null);
     } catch (err) {
@@ -122,32 +116,51 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
 
   const capacity = useMemo(() => {
     const list = items ?? [];
-    const routeDays = new Set(list.map((i) => i.plannedDate)).size;
     const unitById = new Map(units.map((u) => [u.id, u]));
-    const perCollaborator = new Map<string, { units: number; minutes: number }>();
-    const seenGroupDay = new Set<string>();
+    const perDay = new Map<string, { units: number; minutes: number }>();
+    const perPeriod = new Map<string, { routes: number; minutes: number }>();
+    const seenGroupSlot = new Set<string>();
+    let totalMinutes = 0;
     for (const item of list) {
-      const name = item.collaboratorName ?? "Sem responsável";
-      const entry = perCollaborator.get(name) ?? { units: 0, minutes: 0 };
-      entry.units += 1;
       const unit = unitById.get(item.unitId);
-      entry.minutes += unit?.serviceMinutes ?? 40;
-      const groupKey = `${item.plannedDate}:${item.routeGroup}:${name}`;
-      if (!seenGroupDay.has(groupKey)) {
-        seenGroupDay.add(groupKey);
+      const service = unit?.serviceMinutes ?? 40;
+      const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
+      day.units += 1;
+      day.minutes += service;
+      totalMinutes += service;
+      const periodKey = `${item.plannedDate}:${item.period}`;
+      const period = perPeriod.get(periodKey) ?? { routes: 0, minutes: 0 };
+      period.minutes += service;
+      const groupKey = `${periodKey}:${item.routeGroup}`;
+      if (!seenGroupSlot.has(groupKey)) {
+        seenGroupSlot.add(groupKey);
+        period.routes += 1;
         const note = unit?.routeNote ?? "";
         const h = note.match(/(\d+)\s*h\s*(\d+)?/);
         const m = note.match(/(\d+)\s*min/);
-        entry.minutes += h
+        const travel = h
           ? Number(h[1]) * 60 + Number(h[2] ?? 0)
           : m
             ? Number(m[1])
             : 45;
+        day.minutes += travel;
+        period.minutes += travel;
+        totalMinutes += travel;
       }
-      perCollaborator.set(name, entry);
+      perDay.set(item.plannedDate, day);
+      perPeriod.set(periodKey, period);
     }
-    return { routeDays, perCollaborator: [...perCollaborator.entries()] };
-  }, [items, units]);
+    const overloadedPeriods = [...perPeriod.values()].filter(
+      (period) =>
+        period.routes > available || period.minutes > available * 240,
+    ).length;
+    return {
+      routeDays: perDay.size,
+      totalMinutes,
+      perDay: [...perDay.entries()].sort(([a], [b]) => a.localeCompare(b)),
+      overloadedPeriods,
+    };
+  }, [items, units, available]);
 
   const calendarCells = useMemo(() => {
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
@@ -165,13 +178,13 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
     ([day]) => !selectedDay || day === selectedDay,
   );
 
-  async function run(action: () => Promise<void>, message: string) {
+  async function run(action: () => Promise<void>, message?: string) {
     setBusy(true);
     try {
       await action();
       setSheet(null);
       await load();
-      notify(message);
+      if (message) notify(message);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Algo deu errado.");
     } finally {
@@ -183,7 +196,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
     setFormDate(item.plannedDate);
     setFormPeriod(item.period);
     setFormNotes(item.notes ?? "");
-    setFormCollaboratorId(item.collaboratorId);
     setSheet({ kind: "edit", item });
   }
 
@@ -192,7 +204,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
     setFormDate(selectedDay ?? `${year}-${pad(month)}-01`);
     setFormPeriod("manha");
     setFormNotes("");
-    setFormCollaboratorId(collaborators.find((c) => c.active)?.id ?? null);
     setSheet({ kind: "add" });
   }
 
@@ -221,22 +232,28 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
   async function generate() {
     const ok = window.confirm(
       `Gerar o planejamento automático de ${MONTHS[month - 1]}/${year}?\n\n` +
-        "Os itens automáticos do mês são refeitos. Itens que você editou " +
-        "ou adicionou à mão são preservados.",
+        "As manutenções são distribuídas na primeira quinzena (dias 1–15), " +
+        "em dias úteis. Os itens automáticos do mês são refeitos; itens " +
+        "que você editou ou adicionou à mão são preservados.",
     );
     if (!ok) return;
     await run(async () => {
-      const result = await api<{ created: number; preservedManual: number }>(
-        "/api/agenda/generate",
-        { method: "POST", body: { month: monthKey(year, month) } },
-      );
+      const result = await api<{
+        created: number;
+        preservedManual: number;
+        warning: string | null;
+      }>("/api/agenda/generate", {
+        method: "POST",
+        body: { month: monthKey(year, month) },
+      });
       notify(
         `Planejamento gerado: ${result.created} itens` +
           (result.preservedManual
             ? `, ${result.preservedManual} manuais preservados.`
-            : "."),
+            : ".") +
+          (result.warning ? ` Atenção: ${result.warning}` : ""),
       );
-    }, "Planejamento atualizado.");
+    });
   }
 
   return (
@@ -283,7 +300,7 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
         </div>
         <div className="agenda-team">
           <label className="field agenda-available">
-            <span>Colaboradores disponíveis</span>
+            <span>Colaboradores disponíveis (capacidade)</span>
             <span className="stepper">
               <button
                 className="btn small"
@@ -306,65 +323,43 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
               </button>
             </span>
           </label>
-          <div className="agenda-team-list">
-            {collaborators.map((collaborator, index) => (
-              <span
-                key={collaborator.id}
-                className={`badge ${collaborator.active && index < available ? "ok" : "neutral"}`}
-              >
-                {collaborator.name}
-                {!collaborator.active ? " (inativo)" : index >= available ? " (fora do mês)" : ""}
-              </span>
-            ))}
-          </div>
-          {isAdmin && (
-            <form
-              className="agenda-add-collab"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!newCollaborator.trim()) return;
-                void run(async () => {
-                  await api("/api/collaborators", {
-                    method: "POST",
-                    body: { name: newCollaborator.trim() },
-                  });
-                  setNewCollaborator("");
-                }, "Colaborador adicionado à equipe.");
-              }}
-            >
-              <input
-                value={newCollaborator}
-                onChange={(e) => setNewCollaborator(e.target.value)}
-                placeholder="Nome do novo colaborador"
-                aria-label="Nome do novo colaborador"
-              />
-              <button className="btn small" type="submit" disabled={busy}>
-                Adicionar à equipe
-              </button>
-            </form>
-          )}
           <p className="note agenda-capacity">
-            Capacidade do mês: {available} colaborador{available > 1 ? "es" : ""} ·{" "}
-            {capacity.routeDays} dia{capacity.routeDays === 1 ? "" : "s"} de rota
-            {capacity.perCollaborator.length > 0 &&
+            Capacidade do mês: {available} colaborador{available > 1 ? "es" : ""}{" "}
+            (parâmetro, sem nomes) · {capacity.routeDays} dia
+            {capacity.routeDays === 1 ? "" : "s"} de rota · ≈
+            {Math.round(capacity.totalMinutes / 60)}h estimadas no mês
+            {capacity.perDay.length > 0 &&
               " · " +
-                capacity.perCollaborator
+                capacity.perDay
                   .map(
-                    ([name, load]) =>
-                      `${name}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h estimadas`,
+                    ([day, load]) =>
+                      `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
                   )
                   .join(" · ")}
-            . Ao mudar o nº de colaboradores, gere o planejamento de novo para o
-            plano se adaptar (itens manuais são preservados).
+            . Ao mudar o nº de colaboradores, gere o planejamento de novo
+            para o plano se adaptar (itens manuais são preservados).
           </p>
+          {capacity.overloadedPeriods > 0 && (
+            <p className="alert error" role="alert">
+              Atenção: {capacity.overloadedPeriods} período
+              {capacity.overloadedPeriods > 1 ? "s estão" : " está"} acima da
+              capacidade estimada de {available} colaborador
+              {available > 1 ? "es" : ""} (rotas ou carga por período). O
+              planejamento automático compacta dentro da primeira quinzena em
+              vez de passar para a segunda — aumente o nº de colaboradores ou
+              mova itens manualmente se ficar pesado.
+            </p>
+          )}
         </div>
         <details className="agenda-rules">
           <summary>Como o planejamento automático funciona</summary>
           <ul>
-            <li>Só dias úteis (seg–sex), fora dos feriados nacionais.</li>
-            <li>Um agrupamento de rota por responsável, todas as paradas na mesma data e período. Com mais colaboradores, rotas em paralelo no mesmo dia e mês mais compacto; com 1, os dias se espalham mais. A carga é equilibrada entre a equipe.</li>
+            <li>Todas as manutenções ficam na <strong>primeira quinzena do mês (dias 1–15)</strong>, só em dias úteis (seg–sex) fora dos feriados nacionais. O automático nunca agenda depois do dia 15; edição manual continua livre para qualquer dia.</li>
+            <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, espalhado pelos dias úteis da quinzena.</li>
+            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo e menos dias de rota; com 1, os dias se espalham mais pela quinzena.</li>
+            <li>Se a capacidade não couber na quinzena, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de vazar para a segunda quinzena.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
-            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro ou 40 min estimados quando em branco).</li>
+            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro ou 40 min estimados quando em branco). Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
           </ul>
@@ -468,11 +463,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
                             <span className="badge neutral">
                               {item.period === "manha" ? "manhã" : "tarde"}
                             </span>
-                            {item.collaboratorName && (
-                              <span className="badge neutral">
-                                {item.collaboratorName}
-                              </span>
-                            )}
                             {item.source === "manual" && (
                               <span className="badge neutral">manual</span>
                             )}
@@ -545,28 +535,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
               </label>
               {sheet.kind !== "move-group" && (
                 <label className="field">
-                  <span>Responsável</span>
-                  <select
-                    value={formCollaboratorId ?? ""}
-                    onChange={(e) =>
-                      setFormCollaboratorId(
-                        e.target.value ? Number(e.target.value) : null,
-                      )
-                    }
-                  >
-                    <option value="">Sem responsável</option>
-                    {collaborators
-                      .filter((c) => c.active)
-                      .map((collaborator) => (
-                        <option key={collaborator.id} value={collaborator.id}>
-                          {collaborator.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-              {sheet.kind !== "move-group" && (
-                <label className="field">
                   <span>Observação (opcional)</span>
                   <textarea
                     value={formNotes}
@@ -591,7 +559,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
                               plannedDate: formDate,
                               period: formPeriod,
                               notes: formNotes,
-                              collaboratorId: formCollaboratorId,
                             },
                           }),
                         "Item atualizado (manual, não será sobrescrito).",
@@ -606,7 +573,6 @@ export function Agenda({ units, today, notify, clientLabel, isAdmin }: AgendaPro
                               plannedDate: formDate,
                               period: formPeriod,
                               notes: formNotes,
-                              collaboratorId: formCollaboratorId,
                             },
                           }),
                         "Unidade adicionada à agenda.",

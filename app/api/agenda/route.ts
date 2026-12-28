@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   loadAgenda,
   loadAvailableCollaborators,
-  loadCollaborators,
   todayIso,
 } from "@/lib/agenda-db";
 import { parseDate, parseMonth, parsePeriod } from "@/lib/agenda-input";
@@ -28,12 +27,11 @@ export async function GET(request: NextRequest) {
       parseMonth(todayIso().slice(0, 7));
     if (!parsed) return jsonError("Mês inválido.", 400);
     const [year, month] = parsed;
-    const [items, collaborators, availableCollaborators] = await Promise.all([
+    const [items, availableCollaborators] = await Promise.all([
       loadAgenda(year, month),
-      loadCollaborators(),
       loadAvailableCollaborators(),
     ]);
-    return NextResponse.json({ items, collaborators, availableCollaborators });
+    return NextResponse.json({ items, availableCollaborators });
   });
 }
 
@@ -51,16 +49,6 @@ export async function POST(request: NextRequest) {
     const plannedDate = parseDate(body.plannedDate);
     const period = parsePeriod(body.period) ?? "manha";
     const notes = cleanText(body.notes, 1000);
-    const collaboratorId =
-      body.collaboratorId === null || body.collaboratorId === undefined
-        ? null
-        : Number(body.collaboratorId);
-    if (
-      collaboratorId !== null &&
-      (!Number.isInteger(collaboratorId) || collaboratorId <= 0)
-    ) {
-      return jsonError("Colaborador inválido.", 400);
-    }
 
     if (!Number.isInteger(unitId) || unitId <= 0) {
       return jsonError("Unidade inválida.", 400);
@@ -72,10 +60,10 @@ export async function POST(request: NextRequest) {
 
     const rows = await query(
       `INSERT INTO agenda_items
-         (unit_id, planned_date, period, source, notes, created_by, collaborator_id)
-       VALUES ($1, $2, $3, 'manual', $4, $5, $6)
+         (unit_id, planned_date, period, source, notes, created_by)
+       VALUES ($1, $2, $3, 'manual', $4, $5)
        RETURNING id`,
-      [unitId, plannedDate, period, notes, user.id, collaboratorId],
+      [unitId, plannedDate, period, notes, user.id],
     );
     return NextResponse.json({ id: rows[0].id }, { status: 201 });
   });

@@ -58,13 +58,6 @@ export interface Unit {
 export type AgendaPeriod = "manha" | "tarde";
 export type AgendaStatus = "planejada" | "concluida" | "atrasada";
 
-export interface Collaborator {
-  id: number;
-  name: string;
-  active: boolean;
-  sortOrder: number;
-}
-
 export interface AgendaItem {
   id: number;
   unitId: number;
@@ -79,8 +72,6 @@ export interface AgendaItem {
   /** Derivado: visita no mês conclui; data passada sem visita atrasa. */
   status: AgendaStatus;
   createdByName: string | null;
-  collaboratorId: number | null;
-  collaboratorName: string | null;
 }
 
 export interface AppState {

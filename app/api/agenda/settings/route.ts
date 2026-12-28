@@ -5,8 +5,9 @@ import { handle, isErrorResponse, jsonError, requireUser } from "@/lib/http";
 export const dynamic = "force-dynamic";
 
 /**
- * Define quantos colaboradores estão disponíveis para as visitas
- * (usado pelo planejamento automático ao gerar/regenerar o mês).
+ * Define o nº de colaboradores disponíveis: só um parâmetro de
+ * capacidade (quantas rotas/unidades cabem por dia/período), sem nomes.
+ * Usado pelo planejamento automático ao gerar/regenerar o mês.
  */
 export async function PATCH(request: NextRequest) {
   return handle(async () => {

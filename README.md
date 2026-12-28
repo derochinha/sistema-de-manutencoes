@@ -33,11 +33,15 @@ a melhor rota para atender cada grupo de unidades.
   unidade e o link da rota — por grupo, por unidade ou todas de uma vez.
 - **Botão "Imprimir mapa/quadro"**: gera um quadro imprimível (paisagem) com mapa esquemático das rotas a partir das coordenadas cadastradas e checklist de visitas do mês, sem depender de serviços externos de mapa.
 - **Agenda mensal flexível e editável**: calendário do mês com planejamento
-  automático (dias úteis sem feriados, um agrupamento de rota por responsável,
-  rotas em paralelo conforme o nº de colaboradores disponíveis, carga
-  equilibrada entre a equipe) e edição livre de data, período, responsável e
-  observação. Item editado vira manual e não é sobrescrito ao regenerar;
-  registrar a visita marca o item como concluído.
+  automático que distribui todas as manutenções na **primeira quinzena**
+  (dias 1–15, só dias úteis sem feriados), um agrupamento de rota por vez,
+  espalhado pelos dias úteis da quinzena. O nº de colaboradores é só um
+  parâmetro de capacidade (sem nomes): controla quantas rotas/unidades cabem
+  por dia e por período conforme a carga estimada (deslocamento + tempo de
+  atendimento do cadastro); se não couber na quinzena, o plano compacta e
+  avisa na tela em vez de vazar para a segunda quinzena. Edição livre de
+  data, período e observação — item editado vira manual e não é sobrescrito
+  ao regenerar; registrar a visita marca o item como concluído.
 - **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria
   o administrador, que cadastra o restante da equipe. Todo mundo vê e grava
   nos mesmos dados, de qualquer dispositivo.

@@ -1,6 +1,6 @@
 import { generatePlanInTx, monthRange } from "./agenda";
 import { query, withTransaction } from "./db";
-import type { AgendaItem, AgendaStatus, Collaborator } from "./types";
+import type { AgendaItem, AgendaStatus } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -28,7 +28,6 @@ export async function loadAgenda(
     `SELECT a.id, a.unit_id, a.planned_date, a.period, a.source, a.notes,
             un.name AS unit_name, un.client, un.route_group,
             cu.name AS created_by_name,
-            a.collaborator_id, co.name AS collaborator_name,
             EXISTS (
               SELECT 1 FROM visits v
                WHERE v.unit_id = a.unit_id
@@ -38,7 +37,6 @@ export async function loadAgenda(
        FROM agenda_items a
        JOIN units un ON un.id = a.unit_id
        LEFT JOIN users cu ON cu.id = a.created_by
-       LEFT JOIN collaborators co ON co.id = a.collaborator_id
       WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
       ORDER BY a.planned_date ASC,
                CASE a.period WHEN 'manha' THEN 0 ELSE 1 END,
@@ -66,11 +64,6 @@ export async function loadAgenda(
       notes: (row.notes as string | null) ?? null,
       status,
       createdByName: (row.created_by_name as string | null) ?? null,
-      collaboratorId:
-        row.collaborator_id === null || row.collaborator_id === undefined
-          ? null
-          : Number(row.collaborator_id),
-      collaboratorName: (row.collaborator_name as string | null) ?? null,
     };
   });
 }
@@ -79,25 +72,22 @@ export async function generatePlan(
   year: number,
   month: number,
   userId: number,
-): Promise<{ created: number; preservedManual: number }> {
+): Promise<{
+  created: number;
+  preservedManual: number;
+  capacityCollaborators: number;
+  warning: string | null;
+  overflowGroups: number;
+}> {
   return withTransaction((client) =>
     generatePlanInTx(client, year, month, userId, todayIso()),
   );
 }
 
-export async function loadCollaborators(): Promise<Collaborator[]> {
-  const rows = (await query(
-    `SELECT id, name, active, sort_order FROM collaborators
-      ORDER BY sort_order ASC, id ASC`,
-  )) as Row[];
-  return rows.map((row) => ({
-    id: row.id as number,
-    name: row.name as string,
-    active: row.active as boolean,
-    sortOrder: row.sort_order as number,
-  }));
-}
-
+/**
+ * Nº de colaboradores disponíveis: só um parâmetro de capacidade da
+ * agenda (quantas rotas/unidades cabem por dia/período), sem nomes.
+ */
 export async function loadAvailableCollaborators(): Promise<number> {
   const rows = (await query(
     "SELECT value FROM app_meta WHERE key = 'agenda_available_collaborators'",

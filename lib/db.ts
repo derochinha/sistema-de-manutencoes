@@ -1,5 +1,5 @@
 import { Pool, type PoolClient } from "pg";
-import { SEED_COLLABORATORS, SEED_UNITS } from "./seed";
+import { SEED_UNITS } from "./seed";
 import { generatePlanInTx } from "./agenda";
 
 /**
@@ -133,6 +133,9 @@ CREATE TABLE IF NOT EXISTS agenda_items (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Tabela antiga de colaboradores nomeados, dormente: o nº de
+-- colaboradores virou só um parâmetro de capacidade da agenda
+-- (app_meta 'agenda_available_collaborators'), sem nomes na tela.
 CREATE TABLE IF NOT EXISTS collaborators (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -213,38 +216,19 @@ export function ensureDb(): Promise<void> {
             );
           }
         }
-        // Equipe técnica inicial, uma única vez.
-        const collabSeeded = await client.query(
-          "SELECT key FROM app_meta WHERE key = 'collaborators_seed'",
-        );
-        if (!collabSeeded.rows.length) {
-          const existingCollabs = await client.query(
-            "SELECT COUNT(*)::int AS count FROM collaborators",
-          );
-          if (Number(existingCollabs.rows[0].count) === 0) {
-            for (const [index, name] of SEED_COLLABORATORS.entries()) {
-              await client.query(
-                "INSERT INTO collaborators (name, sort_order) VALUES ($1, $2)",
-                [name, index],
-              );
-            }
-          }
-          await client.query(
-            "INSERT INTO app_meta (key, value) VALUES ('collaborators_seed', 'done') ON CONFLICT (key) DO NOTHING",
-          );
-        }
-        // Planejamento inicial de janeiro/2027, uma única vez: o marcador
-        // em app_meta evita recriar se a equipe apagar/editar a agenda.
+        // Planejamento de janeiro/2027, uma única vez por versão:
+        // a v1 espalhava pelo mês inteiro com colaboradores nomeados;
+        // a v2 replaneja tudo na primeira quinzena, sem nomes,
+        // preservando itens manuais. O marcador em app_meta evita
+        // repetir em reinícios seguintes.
         const seeded = await client.query(
-          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01'",
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v2'",
         );
         if (!seeded.rows.length) {
-          const existing = await client.query(
-            "SELECT COUNT(*)::int AS count FROM agenda_items",
+          await generatePlanInTx(client, 2027, 1, null, "2026-12-28");
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v2', 'done') ON CONFLICT (key) DO NOTHING",
           );
-          if (Number(existing.rows[0].count) === 0) {
-            await generatePlanInTx(client, 2027, 1, null, "2026-12-28");
-          }
           await client.query(
             "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01', 'done') ON CONFLICT (key) DO NOTHING",
           );
