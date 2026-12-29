@@ -361,7 +361,8 @@ export default function HomePage() {
           Nenhuma unidade encontrada com esse filtro/busca.
         </div>
       ) : (
-        groups.map(({ group, units: groupUnits }) => {
+        <div className="routes-grid">
+        {groups.map(({ group, units: groupUnits }) => {
           const routeUrl = groupRouteUrl(group, groupUnits);
           const note = groupUnits[0]?.routeNote;
           return (
@@ -453,7 +454,8 @@ export default function HomePage() {
               </ul>
             </section>
           );
-        })
+        })}
+        </div>
       )}
 
         </>

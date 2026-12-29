@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sistema de Manutenções",
+  title: "Sistema de Manutenções · Jumper Elétrica",
   description:
     "Controle das manutenções Rede A e Rede B: rotas, visitas, pendências e vencimentos.",
 };
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0f3d3e",
+  themeColor: "#23282f",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

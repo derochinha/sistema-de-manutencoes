@@ -996,3 +996,266 @@ textarea {
   color: var(--muted);
   font-size: 0.88rem;
 }
+
+/* ------------------------------------------------------------------ */
+/* Responsividade (mobile-first)                                       */
+/* ------------------------------------------------------------------ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: clip;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+/* Coluna principal cresce em telas largas; padding respira com a tela. */
+.shell {
+  max-width: 1180px;
+  padding-left: clamp(12px, 3vw, 28px);
+  padding-right: clamp(12px, 3vw, 28px);
+}
+
+.topbar {
+  margin-left: calc(-1 * clamp(12px, 3vw, 28px));
+  margin-right: calc(-1 * clamp(12px, 3vw, 28px));
+  padding-left: clamp(12px, 3vw, 28px);
+  padding-right: clamp(12px, 3vw, 28px);
+}
+
+.topbar h1 {
+  font-size: clamp(1rem, 2.6vw, 1.2rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topbar .who {
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Número-herói e contadores escalam sem estourar. */
+.month-hero .hero-number {
+  font-size: clamp(2rem, 8vw, 2.6rem);
+}
+
+.stat .number {
+  font-size: clamp(1.3rem, 5vw, 1.7rem);
+}
+
+.stat {
+  min-width: 0;
+}
+
+.stat .label {
+  overflow-wrap: anywhere;
+}
+
+/* Alvos de toque confortáveis em qualquer tela. */
+.btn.small {
+  min-height: 42px;
+  padding: 8px 12px;
+}
+
+.segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+/* Inputs com 16px: sem zoom automático no iOS ao focar. */
+.field input,
+.field select,
+.field textarea,
+.search input,
+.agenda-add-collab input {
+  font-size: 16px;
+  min-height: 46px;
+  max-width: 100%;
+}
+
+.badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.unit-item .name,
+.unit-item .address,
+.group-head h2,
+.sheet-head h2,
+.detail-lines,
+.history .grow {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.history li > * {
+  min-width: 0;
+}
+
+/* Rotas: 1 coluna no celular/tablet, 2 colunas em desktop largo. */
+.routes-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .routes-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Tablet: contadores em 3 colunas quando couber. */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Celular (~430px para baixo). */
+@media (max-width: 640px) {
+  .card {
+    padding: 14px 12px;
+  }
+
+  .stats {
+    padding: 14px 12px;
+    gap: 8px;
+  }
+
+  .toolbar .btn {
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .toolbar .search {
+    flex: 1 1 100%;
+    order: 2;
+  }
+
+  .toolbar .segmented {
+    flex: 1 1 100%;
+  }
+
+  .toolbar .segmented button {
+    flex: 1 1 0;
+    padding: 8px 6px;
+  }
+
+  .group-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .unit-item {
+    padding: 12px;
+  }
+
+  .unit-item .main {
+    flex: 1 1 100%;
+  }
+
+  .unit-item > .btn {
+    flex: 1 1 calc(50% - 7px);
+  }
+
+  .actions-row .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .sheet {
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .agenda-nav h2 {
+    flex: 1 1 100%;
+    order: -1;
+    text-align: center;
+  }
+
+  .agenda-nav .btn {
+    flex: 1 1 auto;
+  }
+
+  .calendar {
+    gap: 4px;
+  }
+
+  .cal-cell {
+    min-height: 46px;
+    padding: 4px;
+    border-radius: 8px;
+  }
+
+  .cal-cell .cal-day {
+    font-size: 0.85rem;
+  }
+
+  .cal-weekday {
+    font-size: 0.68rem;
+  }
+
+  .stepper .btn {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .center-screen {
+    padding: 16px 12px;
+  }
+
+  .center-card {
+    padding: 22px 18px;
+  }
+
+  .center-card h1 {
+    font-size: clamp(1.15rem, 5.5vw, 1.4rem);
+  }
+}
+
+/* Celular estreito (~360px): painel continua em 2 colunas legíveis. */
+@media (max-width: 400px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat {
+    padding: 10px;
+  }
+
+  .toolbar .btn {
+    flex: 1 1 100%;
+  }
+
+  .topbar .who {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
