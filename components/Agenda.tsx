@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { PrintPlan } from "./PrintPlan";
+import { triggerPrint } from "./print";
 import { formatDate } from "@/lib/routes";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
@@ -46,6 +48,9 @@ interface AgendaProps {
   today: Date;
   notify: (message: string) => void;
   clientLabel: (unit: { client: Unit["client"] }) => string;
+  printTitle: string;
+  printResponsible?: string;
+  sedeAddress: string;
 }
 
 type Sheet =
@@ -54,7 +59,7 @@ type Sheet =
   | { kind: "move-group"; routeGroup: string; date: string; period: AgendaPeriod }
   | null;
 
-export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
+export function Agenda({ units, today, notify, clientLabel, printTitle, printResponsible, sedeAddress }: AgendaProps) {
   // No fim do mês, já abre no mês seguinte (planejamento).
   const initial = useMemo<[number, number]>(() => {
     const y = today.getFullYear();
@@ -232,6 +237,16 @@ export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
     }
   }
 
+  function printPlan() {
+    if (!items || items.length === 0) {
+      notify(
+        `Sem planejamento em ${MONTHS[month - 1]} de ${year} para imprimir. Gere o planejamento do mês primeiro.`,
+      );
+      return;
+    }
+    triggerPrint("plan");
+  }
+
   async function generate() {
     const ok = window.confirm(
       `Gerar o planejamento automático de ${MONTHS[month - 1]}/${year}?\n\n` +
@@ -294,6 +309,9 @@ export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
           </button>
           <button className="btn small" type="button" onClick={openAdd} disabled={busy}>
             Adicionar unidade
+          </button>
+          <button className="btn small" type="button" onClick={printPlan} disabled={busy || items === null}>
+            🖨 Imprimir planejamento
           </button>
           {selectedDay && (
             <button className="btn small" type="button" onClick={() => setSelectedDay(null)}>
@@ -488,6 +506,21 @@ export function Agenda({ units, today, notify, clientLabel }: AgendaProps) {
           </section>
         );
       })}
+
+      <PrintPlan
+        items={items ?? []}
+        units={units}
+        year={year}
+        month={month}
+        available={available}
+        perDayLoad={new Map(capacity.perDay)}
+        totalMinutes={capacity.totalMinutes}
+        today={today}
+        title={printTitle}
+        responsible={printResponsible}
+        sedeAddress={sedeAddress}
+        clientLabel={clientLabel}
+      />
 
       {sheet && (
         <div className="overlay" role="dialog" aria-modal="true">

@@ -1,0 +1,55 @@
+# CHANGELOG — Sistema de Manutenções
+
+Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
+relevante, adicione uma entrada datada no topo (o que mudou e por quê).
+
+## 2026-12-29
+
+- **Portabilidade**: documentação viva em `docs/` (HANDOFF, ARQUITETURA,
+  MODELO-DE-DADOS, API + openapi.yaml), exportação de dados
+  (`GET /api/export` JSON/CSV, admin, sem senhas/hashes) com botões na
+  interface e script `npm run handoff` que gera pacote .zip datado com
+  código + docs (+ snapshot de dados quando o banco está acessível).
+- **Imprimir planejamento**: botão na agenda que imprime o mês exibido
+  (A4 paisagem, dias de rota, paradas, status, carga estimada, espaço de
+  anotação), coexistindo com o quadro mapa/checklist (A3) via
+  `body[data-print]` e páginas nomeadas.
+- **Responsividade + favicon**: revisão mobile-first (360px ao desktop
+  largo, rotas em 2 colunas), ícone da aba a partir da marca de chama,
+  apple-icon e theme-color grafite.
+- **Interface nova**: base no visual anterior à Vercel, identidade
+  contida de combate a incêndio (grafite + vermelho/laranja de alarme em
+  variáveis CSS), painel do mês escuro, estados com símbolo além da cor.
+- **Fronteira com o Produttivo**: auditoria de redundância; registro de
+  visita virou confirmação/espelho de gestão com referência ao relatório
+  do Produttivo e controle de status/prazo do relatório do RT. Nada de
+  checklist/OS/foto/assinatura de campo neste sistema.
+
+## 2026-12-28
+
+- **Tipos de serviço** das 22 unidades lançados com termos completos
+  ("Casa de Bombas + Central de Alarme" ×13, "Apenas Central de Alarme"
+  ×2, "Apenas Casa de Bombas" ×7); estimativa de atendimento 60/40 min
+  por tipo enquanto o tempo real não é informado.
+- **Agenda mensal** flexível e editável, responsiva ao nº de
+  colaboradores (capacidade sem nomes), planejamento automático com
+  **tudo na primeira quinzena**; janeiro/2027 planejado (05, 07, 12 e
+  14/01).
+- **Quadro de controle** refeito com as 22 manutenções e marca Jumper
+  Elétrica; botão "Imprimir mapa/quadro" no sistema.
+- **Identidade e escopo**: Jumper Elétrica é a empresa; Misael é Líder de
+  Operações Técnicas; clientes agrupados por rota (nesta cópia pública,
+  redes fictícias de exemplo).
+- **Versão da equipe na Vercel** com banco compartilhado (Supabase) e
+  login; 22 cadastros semeados; conta de administrador criada.
+- **Portfólio público no GitHub** (esta cópia) com dados fictícios,
+  deixando claro que é projeto vibe coded com IA.
+- Criação do sistema (22 manutenções, rotas no Maps, envio por WhatsApp,
+  painel do mês, visitas, pendências, histórico, vencimentos).
+
+## Formato das próximas entradas
+
+```
+## AAAA-MM-DD
+- **Título curto**: o que mudou, por quê e onde (arquivos/rotas).
+```

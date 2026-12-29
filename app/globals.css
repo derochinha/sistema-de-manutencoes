@@ -662,9 +662,24 @@ textarea {
   text-align: center;
 }
 
-/* ---------- Quadro imprimível (mapa + checklist) ---------- */
-.print-board {
+/* ---------- Folhas imprimíveis (quadro e planejamento) ----------
+   Dois prints coexistem: body[data-print="board"] imprime o quadro
+   mapa/checklist; body[data-print="plan"] imprime o planejamento
+   mensal. Sem data-print (Ctrl+P), sai o quadro, como antes.
+   Páginas nomeadas dão o tamanho de cada folha. */
+.print-board,
+.print-plan {
   display: none;
+}
+
+@page board {
+  size: A3 landscape;
+  margin: 8mm;
+}
+
+@page plan {
+  size: A4 landscape;
+  margin: 10mm;
 }
 
 @media print {
@@ -677,7 +692,21 @@ textarea {
     background: #fff !important;
   }
 
-  .shell > *:not(.print-board) {
+  .shell > *:not(.print-board):not(:has(.print-plan)) {
+    display: none !important;
+  }
+
+  /* A agenda (que contém a folha do planejamento) só entra no print
+     do planejamento, e só a folha dela aparece. */
+  body:not([data-print="plan"]) .shell > *:has(.print-plan) {
+    display: none !important;
+  }
+
+  body[data-print="plan"] .shell > *:not(:has(.print-plan)) {
+    display: none !important;
+  }
+
+  body[data-print="plan"] .shell > *:has(.print-plan) > *:not(.print-plan) {
     display: none !important;
   }
 
@@ -687,11 +716,205 @@ textarea {
   }
 
   .print-board {
-    display: block;
+    page: board;
     color: #111;
     font-family: inherit;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  body:not([data-print="plan"]) .print-board {
+    display: block;
+  }
+
+  .print-plan {
+    page: plan;
+    color: #111;
+    font-family: inherit;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body[data-print="plan"] .print-plan {
+    display: block;
+  }
+
+  /* ----- Planejamento mensal impresso ----- */
+  .pp-head {
+    border-bottom: 3px solid var(--alarm);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  .pp-head h1 {
+    font-size: 17pt;
+    margin: 0 0 3px;
+    color: var(--brand);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pp-head p {
+    font-size: 10pt;
+    color: #444;
+    margin: 0;
+  }
+
+  .pp-empty {
+    font-size: 12pt;
+    color: #444;
+    border: 1.5px dashed #999;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .pp-day {
+    break-inside: avoid;
+    margin-bottom: 12px;
+  }
+
+  .pp-day-head {
+    background: var(--brand);
+    color: #fff;
+    font-weight: 700;
+    font-size: 11.5pt;
+    padding: 5px 10px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-transform: capitalize;
+  }
+
+  .pp-day-load {
+    font-weight: 500;
+    font-size: 10pt;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  .pp-slot {
+    margin-top: 6px;
+  }
+
+  .pp-slot-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 11pt;
+    color: var(--brand);
+    padding: 2px 2px 0;
+  }
+
+  .pp-period {
+    background: var(--alarm);
+    color: #fff;
+    font-weight: 700;
+    font-size: 9pt;
+    border-radius: 999px;
+    padding: 1px 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .pp-client {
+    color: #666;
+    font-size: 9.5pt;
+  }
+
+  .pp-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 2px;
+  }
+
+  .pp-table td {
+    border-bottom: 1px solid #ddd;
+    padding: 4px 6px;
+    vertical-align: middle;
+    font-size: 10.5pt;
+  }
+
+  .pp-check {
+    width: 28px;
+  }
+
+  .pp-box {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid #222;
+    border-radius: 4px;
+    text-align: center;
+    line-height: 16px;
+    font-weight: 700;
+    font-size: 12pt;
+  }
+
+  .pp-stop {
+    width: 26px;
+    color: #888;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .pp-unit strong {
+    font-size: 11pt;
+  }
+
+  .pp-unit small {
+    display: block;
+    color: #666;
+    font-size: 9pt;
+  }
+
+  .pp-service {
+    width: 130px;
+    color: #444;
+    font-size: 9.5pt;
+    white-space: nowrap;
+  }
+
+  .pp-status {
+    width: 110px;
+    font-weight: 700;
+    font-size: 9.5pt;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .pp-status-concluida {
+    color: var(--ok);
+  }
+
+  .pp-status-atrasada {
+    color: var(--danger);
+  }
+
+  .pp-status-planejada {
+    color: #666;
+  }
+
+  .pp-annotation {
+    font-size: 9.5pt;
+    color: #888;
+    margin: 6px 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .pp-foot {
+    border-top: 1.5px solid #bbb;
+    margin-top: 10px;
+    padding-top: 6px;
+    font-size: 9.5pt;
+    color: #555;
+  }
+
+  .pp-foot p {
+    margin: 0 0 3px;
   }
 
   .pb-head h1 {

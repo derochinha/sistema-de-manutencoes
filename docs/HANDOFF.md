@@ -1,0 +1,130 @@
+# HANDOFF — Sistema de Manutenções (Jumper Elétrica)
+
+> **Arquivo principal de portabilidade.** Se você é um humano ou um agente de
+> IA assumindo este projeto em outro ambiente, comece por aqui.
+> Última atualização: **2026-12-29**. Mantenha este arquivo (e o
+> `CHANGELOG.md`) atualizado a cada mudança relevante — ele é a memória
+> viva do projeto fora de qualquer ferramenta específica.
+
+## O que é
+
+Sistema web de **gestão** das manutenções preventivas de sistemas de alarme
+e combate a incêndio atendidas pela **Jumper Elétrica** (sede: Rua Lima
+Duarte, 284, Carlos Prates, Belo Horizonte/MG). Responsável pelo projeto:
+**Misael Rocha, Líder de Operações Técnicas**.
+
+Esta é a **cópia pública de portfólio, com dados fictícios de exemplo**
+(Rede A / Rede B). A versão real de uso interno roda separada, com os
+dados verdadeiros. O sistema roda em qualquer host Node ≥ 20 com um
+Postgres — ver `docs/ARQUITETURA.md`.
+
+## Escopo: gestão × Produttivo (decisão central)
+
+- **Produttivo** é a ferramenta oficial de **execução** na Jumper:
+  checklist de campo, ordem de serviço executada, fotos, GPS, assinaturas
+  e relatório de campo ficam lá. Não recrie nada disso aqui — a curva de
+  aprendizado de um novo app de campo prejudicaria a operação.
+- **Este sistema é a camada de gestão**: cadastro das manutenções, rotas,
+  agenda mensal, quadro imprimível, vencimentos, pendências, status/prazo
+  do relatório do responsável técnico (RT) e indicadores.
+- O "registro de visita" aqui é um **espelho de gestão**: data +
+  referência/link do relatório do Produttivo + pendência opcional +
+  próximo vencimento. Nada de redigitar o que foi executado em campo.
+
+## Estado atual (2026-12-29)
+
+- **Cadastros de exemplo**: unidades fictícias de duas redes de exemplo
+  (Rede A / Rede B) em agrupamentos de rota.
+- Login por e-mail/senha (sem cadastro público; primeiro acesso cria o
+  administrador; admin cria os demais usuários). Banco compartilhado:
+  toda a equipe vê os mesmos dados.
+- Agenda mensal flexível e editável, com planejamento automático.
+  Janeiro/2027 já planejado: 05, 07, 12 e 14/01.
+- Quadro de rotas imprimível (mapa esquemático + checklist) e folha de
+  planejamento mensal imprimível.
+- Exportação de dados (JSON completo / CSV de unidades) para integração.
+- Interface responsiva (celular ao desktop), identidade provisória
+  grafite + vermelho de alarme (combate a incêndio, contida), favicon.
+- Esta cópia é pública: **nunca** colocar dados reais de clientes nela.
+
+## Funcionalidades
+
+- Painel do mês (feitas/total, visitadas, faltam/vencidas, pendências,
+  relatórios do RT pendentes).
+- Lista por agrupamento de rota, filtro por cliente, busca.
+- Rota completa no Google Maps por agrupamento e por unidade; envio de
+  rotas pelo WhatsApp; copiar link.
+- Detalhe da unidade: endereço, tipo de serviço, contato, histórico de
+  visitas confirmadas, pendências (abrir/resolver/reabrir), edição de
+  cadastro, nova unidade/cliente.
+- Confirmar visita (espelho do Produttivo) com referência do relatório,
+  pendência opcional e controle do relatório do RT (status/prazo).
+- Agenda mensal: calendário + lista por dia, gerar planejamento, editar/
+  mover rota/adicionar/excluir itens, capacidade por nº de colaboradores,
+  imprimir planejamento.
+- Imprimir mapa/quadro (A3 paisagem) e imprimir planejamento (A4
+  paisagem) — prints independentes, ver `components/print.ts`.
+- Gestão de usuários (admin) e exportação de dados (admin).
+
+## Regras de negócio e decisões
+
+1. **Primeira quinzena**: o planejamento automático só agenda em dias
+   úteis de 1 a 15, fora de feriados nacionais. Nunca depois do dia 15;
+   edição manual é livre para qualquer dia. Se não couber, compacta
+   dentro da quinzena e avisa, em vez de vazar para a segunda metade.
+2. **Capacidade sem nomes**: o nº de colaboradores é só um parâmetro
+   (padrão 2, editável na agenda) que controla quantas rotas/unidades
+   cabem por dia/período. Não nomear colaboradores nem atribuir
+   responsável por rota.
+3. **Agrupamento = uma ida**: paradas do mesmo grupo na mesma data e
+   período, na ordem cadastrada (`sort_order`). Rotas saem da sede e
+   voltam a ela, exceto Pampulha/Norte, que termina na última parada
+   na última parada.
+4. **Tipos de serviço** (termos exatos, select na edição):
+   "Casa de Bombas + Central de Alarme" (13 unidades),
+   "Apenas Central de Alarme",
+   "Apenas Casa de Bombas" (7 unidades).
+5. **Estimativas de carga**: deslocamento ida/volta à sede (do
+   `route_note`) + atendimento por unidade. Sem `service_minutes`
+   preenchido, estima pelo tipo: **60 min** (bombas+alarme) / **40 min**
+   (um sistema só). São estimativas declaradas na tela até os tempos
+   reais serem informados.
+6. **Período** (manhã/tarde) pelo `best_time` do cadastro; sem
+   preenchimento, alterna, com grupos pesados de manhã.
+7. **Periodicidade**: mensais todo mês; trimestral só entra se vencida,
+   sem visita registrada ou vencendo no mês. Unidade já visitada no mês
+   não é reagendada.
+8. **Regenerar preserva o manual**: itens editados/criados à mão
+   (`source='manual'`) não são sobrescritos ao gerar o planejamento.
+9. **Relatório do RT**: prazo pré-preenchido visita + 30 dias, ajustável.
+   Os POPs da Jumper divergem (30 dias / 5 dias úteis / automático) —
+   valor é sugestão até a Engenharia fechar.
+10. **Status derivados**: agenda concluída = existe visita confirmada no
+    mês; atrasada = data passada sem visita. Não duplicar estado.
+
+## Pendências conhecidas e próximos passos
+
+- Preencher por unidade: **tempo de atendimento** e **melhor horário**
+  (hoje estimativas); contato/restrições de acesso quando houver.
+- Identidade visual oficial da Jumper (logo/cores/fonte) ainda não
+  enviada; a troca é pontual (variáveis CSS em `app/globals.css` +
+  `components/BrandMark.tsx`).
+- Feriados municipais/estaduais de BH/MG não entram no planejamento
+  (só nacionais).
+- Integração com o Produttivo ainda é manual (referência/link). Se a
+  conta tiver API/webhooks, o caminho é espelhar status automaticamente
+  — sem duplicar o registro de campo.
+- Prazo oficial do relatório do RT a confirmar com a Engenharia.
+
+## Como assumir o projeto
+
+1. Leia `docs/ARQUITETURA.md`, `docs/MODELO-DE-DADOS.md` e `docs/API.md`.
+2. Rode local: `npm install`, copie `.env.example` para `.env.local`,
+   aponte para um Postgres de desenvolvimento, `npm run dev`.
+3. Estado atual dos dados: botão **Exportar dados (JSON)** no sistema
+   (admin) ou `GET /api/export` autenticado.
+4. Pacote completo para outro ambiente: `npm run handoff` gera um .zip
+   datado com código + docs (+ snapshot de dados se `DATABASE_URL`
+   estiver acessível). Ver `scripts/handoff.mjs`.
+5. Ao mudar algo relevante: atualize este arquivo, o `CHANGELOG.md` e,
+   se a cópia de portfólio existir no seu fluxo, espelhe sem dados reais.

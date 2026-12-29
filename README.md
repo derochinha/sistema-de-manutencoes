@@ -38,6 +38,8 @@ a melhor rota para atender cada grupo de unidades.
 - **Envio da rota pelo WhatsApp**, com a lista de paradas, a situação de cada
   unidade e o link da rota — por grupo, por unidade ou todas de uma vez.
 - **Botão "Imprimir mapa/quadro"**: gera um quadro imprimível (paisagem) com mapa esquemático das rotas a partir das coordenadas cadastradas e checklist de visitas do mês, sem depender de serviços externos de mapa.
+- **Botão "Imprimir planejamento"** na agenda: imprime o mês exibido (dias de rota, paradas, status, carga estimada e espaço de anotação), coexistindo com o quadro sem um vazar no outro.
+- **Portabilidade e integração**: documentação viva em `docs/` (comece por [`docs/HANDOFF.md`](docs/HANDOFF.md)), exportação de dados JSON/CSV para outros sistemas (admin, sem senhas/hashes) e `npm run handoff`, que gera um pacote .zip datado com código + docs (+ snapshot de dados se o banco estiver acessível) para levar o projeto a outro ambiente ou agente.
 - **Agenda mensal flexível e editável**: calendário do mês com planejamento
   automático que distribui todas as manutenções na **primeira quinzena**
   (dias 1–15, só dias úteis sem feriados), um agrupamento de rota por vez,

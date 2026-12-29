@@ -1,0 +1,217 @@
+openapi: 3.0.3
+info:
+  title: Sistema de Manutenções — API de gestão
+  version: "1.0.0"
+  description: >
+    API de gestão das manutenções (planejamento, controle, pendências).
+    A execução de campo fica no Produttivo. Autenticação por cookie de
+    sessão obtido em POST /api/auth/login. Ver docs/API.md.
+servers:
+  - url: https://sistema-de-manutencoes.vercel.app
+paths:
+  /api/auth/status:
+    get:
+      summary: Estado de configuração e sessão
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  configured: { type: boolean }
+                  needsSetup: { type: boolean }
+                  user: { $ref: "#/components/schemas/User" }
+  /api/auth/login:
+    post:
+      summary: Login (define cookie de sessão)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Sessão criada }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/state:
+    get:
+      summary: Usuário atual e unidades com visitas/pendências
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+                  units:
+                    type: array
+                    items: { $ref: "#/components/schemas/Unit" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/export:
+    get:
+      summary: Exportação completa (admin) — JSON ou CSV de unidades
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, csv] }
+      responses:
+        "200":
+          description: Exportação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exportedAt: { type: string, format: date-time }
+                  system: { type: string }
+                  version: { type: integer }
+                  settings:
+                    type: object
+                    properties:
+                      availableCollaborators: { type: integer }
+                  units: { type: array, items: { type: object } }
+                  visits: { type: array, items: { type: object } }
+                  pendencies: { type: array, items: { type: object } }
+                  agendaItems: { type: array, items: { type: object } }
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+            text/csv:
+              schema: { type: string }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/agenda:
+    get:
+      summary: Itens da agenda de um mês
+      parameters:
+        - name: month
+          in: query
+          schema: { type: string, example: "2027-01" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AgendaItem" }
+                  availableCollaborators: { type: integer }
+    post:
+      summary: Adiciona item manual à agenda
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, plannedDate]
+              properties:
+                unitId: { type: integer }
+                plannedDate: { type: string, format: date }
+                period: { type: string, enum: [manha, tarde] }
+                notes: { type: string, nullable: true }
+      responses:
+        "201": { description: Criado }
+  /api/agenda/generate:
+    post:
+      summary: Gera o planejamento automático do mês (primeira quinzena)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month]
+              properties:
+                month: { type: string, example: "2027-01" }
+      responses:
+        "200":
+          description: Resultado da geração
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  preservedManual: { type: integer }
+                  warning: { type: string, nullable: true }
+  /api/visits:
+    post:
+      summary: Confirma visita (espelho de gestão do Produttivo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, visitDate]
+              properties:
+                unitId: { type: integer }
+                visitDate: { type: string, format: date }
+                notes: { type: string, nullable: true }
+                produttivoRef: { type: string, nullable: true }
+                rtReportDue: { type: string, format: date, nullable: true }
+                rtReportStatus: { type: string, enum: [pendente, enviado] }
+                pendency: { type: string, nullable: true }
+      responses:
+        "201": { description: Criada }
+components:
+  responses:
+    Error:
+      description: Erro
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        isAdmin: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Unit:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        client: { type: string, enum: [pardini, jumper] }
+        address: { type: string }
+        city: { type: string }
+        routeGroup: { type: string }
+        routeNote: { type: string, nullable: true }
+        frequencyMonths: { type: integer }
+        serviceType: { type: string, nullable: true }
+        serviceMinutes: { type: integer, nullable: true }
+        bestTime: { type: string, nullable: true }
+        active: { type: boolean }
+        sortOrder: { type: integer }
+        lat: { type: number, nullable: true }
+        lng: { type: number, nullable: true }
+    AgendaItem:
+      type: object
+      properties:
+        id: { type: integer }
+        unitId: { type: integer }
+        unitName: { type: string }
+        client: { type: string, enum: [pardini, jumper] }
+        routeGroup: { type: string }
+        plannedDate: { type: string, format: date }
+        period: { type: string, enum: [manha, tarde] }
+        source: { type: string, enum: [auto, manual] }
+        notes: { type: string, nullable: true }
+        status: { type: string, enum: [planejada, concluida, atrasada] }

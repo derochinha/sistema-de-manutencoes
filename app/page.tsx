@@ -7,6 +7,7 @@ import { UnitDetail } from "@/components/UnitDetail";
 import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/UnitForm";
 import { UsersPanel } from "@/components/UsersPanel";
 import { PrintBoard } from "@/components/PrintBoard";
+import { triggerPrint } from "@/components/print";
 import { Agenda } from "@/components/Agenda";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -303,6 +304,9 @@ export default function HomePage() {
           clientLabel={(unit) =>
             unit.client === "rede-a" ? "Rede A" : "Rede B"
           }
+          printTitle="Jumper Elétrica"
+          printResponsible="Líder de Operações Técnicas: Misael Rocha"
+          sedeAddress={SEDE}
         />
       ) : (
         <>
@@ -348,9 +352,19 @@ export default function HomePage() {
         >
           Enviar todas as rotas no WhatsApp
         </a>
-        <button className="btn" type="button" onClick={() => window.print()}>
+        <button className="btn" type="button" onClick={() => triggerPrint("board")}>
           Imprimir mapa/quadro
         </button>
+        {user.isAdmin && (
+          <>
+            <a className="btn" href="/api/export" download>
+              Exportar dados (JSON)
+            </a>
+            <a className="btn" href="/api/export?format=csv" download>
+              Exportar unidades (CSV)
+            </a>
+          </>
+        )}
         <button className="btn primary" type="button" onClick={() => setAdding(true)}>
           Nova unidade/cliente
         </button>

@@ -1,0 +1,217 @@
+"use client";
+
+import { BrandMark } from "./BrandMark";
+import { formatDate } from "@/lib/routes";
+import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
+
+const MONTHS = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+
+const STATUS_LABEL: Record<AgendaItem["status"], string> = {
+  planejada: "○ planejada",
+  concluida: "✓ concluída",
+  atrasada: "▲ atrasada",
+};
+
+function weekdayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"][dow];
+}
+
+/** Tipo de serviço abreviado, mas legível na folha impressa. */
+function shortServiceType(serviceType: string | null): string {
+  const type = (serviceType ?? "").toLowerCase();
+  if (type.includes("alarme") && type.includes("bomba")) return "Bombas + Alarme";
+  if (type.includes("alarme")) return "Só alarme";
+  if (type.includes("bomba")) return "Só bombas";
+  return serviceType ?? "—";
+}
+
+export function formatMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h === 0) return `≈${m}min`;
+  return m ? `≈${h}h${String(m).padStart(2, "0")}` : `≈${h}h`;
+}
+
+interface Slot {
+  period: AgendaPeriod;
+  routeGroup: string;
+  items: AgendaItem[];
+}
+
+interface DayPlan {
+  date: string;
+  slots: Slot[];
+  units: number;
+  minutes: number;
+}
+
+/**
+ * Folha imprimível do planejamento mensal (aba Agenda): dias de rota com
+ * período, agrupamento, paradas na ordem, status e carga estimada.
+ * Oculta na tela; só aparece na impressão no modo "plan"
+ * (ver components/print.ts e o CSS @media print em globals.css).
+ */
+export function PrintPlan({
+  items,
+  units,
+  year,
+  month,
+  available,
+  perDayLoad,
+  totalMinutes,
+  today,
+  title,
+  responsible,
+  sedeAddress,
+  clientLabel,
+}: {
+  items: AgendaItem[];
+  units: Unit[];
+  year: number;
+  month: number;
+  available: number;
+  perDayLoad: Map<string, { units: number; minutes: number }>;
+  totalMinutes: number;
+  today: Date;
+  title: string;
+  responsible?: string;
+  sedeAddress: string;
+  clientLabel: (unit: { client: Unit["client"] }) => string;
+}) {
+  const unitById = new Map(units.map((u) => [u.id, u]));
+  const sorted = [...items].sort((a, b) => {
+    if (a.plannedDate !== b.plannedDate) return a.plannedDate.localeCompare(b.plannedDate);
+    if (a.period !== b.period) return a.period === "manha" ? -1 : 1;
+    if (a.routeGroup !== b.routeGroup) return a.routeGroup.localeCompare(b.routeGroup);
+    const orderA = unitById.get(a.unitId)?.sortOrder ?? 0;
+    const orderB = unitById.get(b.unitId)?.sortOrder ?? 0;
+    return orderA - orderB;
+  });
+
+  const days: DayPlan[] = [];
+  for (const item of sorted) {
+    let day = days[days.length - 1];
+    if (!day || day.date !== item.plannedDate) {
+      const load = perDayLoad.get(item.plannedDate);
+      day = {
+        date: item.plannedDate,
+        slots: [],
+        units: load?.units ?? 0,
+        minutes: load?.minutes ?? 0,
+      };
+      days.push(day);
+    }
+    let slot = day.slots[day.slots.length - 1];
+    if (!slot || slot.period !== item.period || slot.routeGroup !== item.routeGroup) {
+      slot = { period: item.period, routeGroup: item.routeGroup, items: [] };
+      day.slots.push(slot);
+    }
+    slot.items.push(item);
+  }
+
+  const monthLabel = `${MONTHS[month - 1]} de ${year}`;
+  const generatedAt = formatDate(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`,
+  );
+
+  return (
+    <section className="print-plan" aria-hidden="true">
+      <header className="pp-head">
+        <h1>
+          <BrandMark size={26} /> {title} — Planejamento de manutenções de {monthLabel}
+        </h1>
+        <p>
+          {responsible ? `${responsible} · ` : ""}
+          Sede: {sedeAddress} · Capacidade: {available} colaborador
+          {available > 1 ? "es" : ""} · Gerado em {generatedAt}
+        </p>
+      </header>
+
+      {days.length === 0 ? (
+        <p className="pp-empty">
+          Sem planejamento para {monthLabel}. Gere o planejamento do mês na
+          agenda antes de imprimir.
+        </p>
+      ) : (
+        days.map((day) => (
+          <section className="pp-day" key={day.date}>
+            <div className="pp-day-head">
+              <span>
+                {formatDate(day.date)} · {weekdayLabel(day.date)}
+              </span>
+              <span className="pp-day-load">
+                {day.units} unidade{day.units === 1 ? "" : "s"} · carga estimada{" "}
+                {formatMinutes(day.minutes)}
+              </span>
+            </div>
+            {day.slots.map((slot) => (
+              <div className="pp-slot" key={`${slot.period}-${slot.routeGroup}`}>
+                <div className="pp-slot-head">
+                  <span className="pp-period">
+                    {slot.period === "manha" ? "Manhã" : "Tarde"}
+                  </span>
+                  <strong>{slot.routeGroup}</strong>
+                  <span className="pp-client">{clientLabel(slot.items[0])}</span>
+                </div>
+                <table className="pp-table">
+                  <tbody>
+                    {slot.items.map((item, index) => {
+                      const unit = unitById.get(item.unitId);
+                      return (
+                        <tr key={item.id}>
+                          <td className="pp-check">
+                            <span className="pp-box">
+                              {item.status === "concluida" ? "✓" : ""}
+                            </span>
+                          </td>
+                          <td className="pp-stop">{index + 1}</td>
+                          <td className="pp-unit">
+                            <strong>{item.unitName}</strong>
+                            {unit && (
+                              <small>
+                                {unit.address} · {unit.city}
+                              </small>
+                            )}
+                            {item.notes && <small>Obs.: {item.notes}</small>}
+                          </td>
+                          <td className="pp-service">
+                            {shortServiceType(unit?.serviceType ?? null)}
+                          </td>
+                          <td className={`pp-status pp-status-${item.status}`}>
+                            {STATUS_LABEL[item.status]}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+            <p className="pp-annotation">
+              Anotações: ________________________________________________________________________
+            </p>
+          </section>
+        ))
+      )}
+
+      <footer className="pp-foot">
+        <p>
+          Totais do mês: {days.length} dia{days.length === 1 ? "" : "s"} de rota ·{" "}
+          {items.length} unidade{items.length === 1 ? "" : "s"} · carga estimada{" "}
+          {formatMinutes(totalMinutes)} (deslocamento ida/volta à sede + atendimento
+          estimado por tipo de serviço, até os tempos reais serem informados).
+        </p>
+        <p>
+          A execução das manutenções (checklist, fotos, assinaturas e relatório de
+          campo) é registrada no Produttivo; esta folha é o planejamento e o
+          controle de gestão.
+        </p>
+      </footer>
+    </section>
+  );
+}
