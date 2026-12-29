@@ -12,7 +12,6 @@ import { generatePrintMapImage, groupOrder } from "@/lib/map";
 import { triggerPrint } from "@/components/print";
 import { Agenda } from "@/components/Agenda";
 import { Nonconformities } from "@/components/Nonconformities";
-import { Normas } from "@/components/Normas";
 import { daysBetween, ncAgeDays, ncIsOpen } from "@/lib/nc";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -23,6 +22,7 @@ import {
   groupWhatsappMessage,
   isDue,
   lastVisitDate,
+  MONTH_NAMES,
   nextDueDate,
   openPendencies,
   SEDE,
@@ -34,12 +34,9 @@ import {
 import type { AppState, AuthStatus, Unit, User } from "@/lib/types";
 
 type Filter = "todos" | "rede-a" | "rede-b";
-type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias" | "normas";
+type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias";
 
-const MONTHS = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
-];
+const MONTHS = MONTH_NAMES;
 
 const VIEW_LABEL: Record<View, string> = {
   painel: "Painel",
@@ -47,7 +44,6 @@ const VIEW_LABEL: Record<View, string> = {
   unidades: "Unidades e rotas",
   ncs: "Não conformidades",
   pendencias: "Pendências",
-  normas: "Normas de referência",
 };
 
 function normalize(text: string): string {
@@ -97,7 +93,6 @@ const ICONS = {
   wrench: ["M14.7 6.3a4.2 4.2 0 0 0-5.6 5L3 17.4V21h3.6l6.1-6.1a4.2 4.2 0 0 0 5-5.6l-2.9 2.9-2.4-.6-.6-2.4 2.9-2.9Z"],
   file: ["M7 3h7l4 4v14H7z", "M14 3v4h4", "M10 13h5", "M10 17h5"],
   bell: ["M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z", "M10 20a2.2 2.2 0 0 0 4 0"],
-  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5v14Z", "M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"],
 };
 
 /** Relógio da topbar no padrão JP: hora atual e data, BH-MG. */
@@ -302,7 +297,7 @@ export default function HomePage() {
   if (!status) {
     return (
       <main className="min-h-dvh grid place-items-center px-4 py-5">
-        <p className="text-muted">Carregando…</p>
+        <p className="text-muted" role="status">Carregando…</p>
       </main>
     );
   }
@@ -335,7 +330,14 @@ export default function HomePage() {
               </button>
             </>
           ) : (
-            <p className="text-muted m-0">Carregando as manutenções…</p>
+            <div role="status" aria-label="Carregando as manutenções">
+              <div className="grid animate-pulse gap-2.5" aria-hidden="true">
+                <div className="h-4 w-3/4 rounded bg-segmented-bg" />
+                <div className="h-4 w-1/2 rounded bg-segmented-bg" />
+                <div className="h-4 w-2/3 rounded bg-segmented-bg" />
+              </div>
+              <p className="text-muted m-0 mt-3">Carregando as manutenções…</p>
+            </div>
           )}
         </div>
       </main>
@@ -423,7 +425,6 @@ export default function HomePage() {
       icon: ICONS.alert,
       badge: openPendencyList.length + rtPending.length || undefined,
     },
-    { view: "normas", label: "Normas", icon: ICONS.book },
   ];
 
   const indicators: {
@@ -433,6 +434,7 @@ export default function HomePage() {
     caption: string;
     attention: boolean;
     footer?: string;
+    target: View;
   }[] = [
     {
       title: "Manutenções do mês",
@@ -441,6 +443,7 @@ export default function HomePage() {
       caption: `visitadas em ${MONTHS[today.getMonth()]}`,
       attention: dueCount > 0,
       footer: `${progress}% do mês concluído`,
+      target: "agenda",
     },
     {
       title: "Faltam visitar",
@@ -449,6 +452,7 @@ export default function HomePage() {
       caption: "vencidas ou vencem neste mês",
       attention: dueCount > 0,
       footer: overdueCount > 0 ? `▲ ${overdueCount} já vencida${overdueCount > 1 ? "s" : ""}` : undefined,
+      target: "unidades",
     },
     {
       title: "Pendências abertas",
@@ -456,6 +460,7 @@ export default function HomePage() {
       value: String(openPendencyList.length),
       caption: `em ${pendencyUnitCount} unidade${pendencyUnitCount === 1 ? "" : "s"}`,
       attention: openPendencyList.length > 0,
+      target: "pendencias",
     },
     {
       title: "Relatórios do RT",
@@ -469,6 +474,7 @@ export default function HomePage() {
           : rtUrgentCount > 0
             ? `⚠ ${rtUrgentCount} vencendo em até 7 dias`
             : undefined,
+      target: "pendencias",
     },
     {
       title: "NCs restritivas abertas",
@@ -480,6 +486,7 @@ export default function HomePage() {
         oldRestrictiveNcs.length > 0
           ? `▲ ${oldRestrictiveNcs.length} há mais de 30 dias`
           : undefined,
+      target: "ncs",
     },
   ];
 
@@ -702,7 +709,17 @@ export default function HomePage() {
                 {indicators.map((card) => (
                   <article
                     key={card.title}
-                    className="flex flex-col rounded-card border border-line bg-surface shadow-card"
+                    className="flex cursor-pointer flex-col rounded-card border border-line bg-surface shadow-card transition-colors hover:border-[#c9d3dc]"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${card.title}: ${card.value}. Abrir ${VIEW_LABEL[card.target]}`}
+                    onClick={() => goTo(card.target)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        goTo(card.target);
+                      }
+                    }}
                   >
                     <div className="flex items-center gap-2 px-5 pt-4">
                       <span className="text-muted">
@@ -1092,7 +1109,6 @@ export default function HomePage() {
             />
           )}
 
-          {view === "normas" && <Normas />}
 
           {view === "pendencias" && (
             <>
@@ -1319,9 +1335,7 @@ export default function HomePage() {
                         ? "Unidades"
                         : item.view === "ncs"
                           ? "NCs"
-                          : item.view === "pendencias"
-                            ? "Pendências"
-                            : "Normas"}
+                          : "Pendências"}
                 </button>
               </li>
             ))}
@@ -1383,7 +1397,7 @@ export default function HomePage() {
       />
 
       {toast && (
-        <div className="app-chrome fixed bottom-[84px] left-1/2 z-[60] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-sidebar px-5 py-[11px] text-center font-semibold text-white shadow-card lg:bottom-[22px]" role="status">
+        <div className="app-chrome fixed bottom-[84px] left-1/2 z-[60] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-sidebar px-5 py-[11px] text-center font-semibold text-white shadow-card lg:bottom-[22px]" role="status" aria-live="polite">
           {toast}
         </div>
       )}

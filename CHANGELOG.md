@@ -5,6 +5,31 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Normas só na base, sem tela** (correção de escopo do Misael em
+  2026-12-29: "não precisava adicionar as normas no sistema, apenas
+  usá-las na base de dados de forma que fossem consideradas no que
+  for necessário"): removida a área/tela "Normas" da interface
+  (sidebar e barra inferior). A base de conhecimento permanece
+  (`docs/NORMAS.md`, catálogo interno, biblioteca local de PDFs,
+  mapa serviço → normas) e segue considerada onde necessário:
+  sugestões de normas em NC/relatório, textos padrão com referências
+  e ressalvas, revogadas nunca sugeridas. Normas não são uma área
+  navegável do sistema.
+
+- **Revisão completa + agenda mobile** (pedido do Misael: remover
+  redundância, aprimorar e desafogar a agenda no celular, que estava
+  apertada): no celular a agenda abre em **lista por dia** (calendário
+  a um toque, em vista própria); célula do calendário mobile mostra
+  dia, contagem e pontos de status, sem nomes espremidos (nomes a
+  partir de 640px); ações em grade 2 colunas com alvos de 48px;
+  resumo de capacidade curto, com carga por dia/horário comercial em
+  detalhe expansível. Limpeza: classe CSS órfã removida, nomes de
+  meses deduplicados em `MONTH_NAMES` (lib/routes.ts), botões com
+  alvo mínimo de 44px, foco visível consistente, cartões de
+  indicadores do painel clicáveis para a área correspondente,
+  mensagens de erro de rede/sessão claras e esqueleto de
+  carregamento. Sem mudança de regra de negócio nem de dados.
+
 - **Catálogo de normas CBMMG/MG** (base enviada pelo Misael em
   2026-12-29: ITs do CBMMG + Lei 14.130/2001; verificação online de
   atualidade na fonte oficial e varredura dos POPs ENG 01–06 +

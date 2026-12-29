@@ -91,6 +91,12 @@
     max-width: 100%;
   }
 
+  /* Foco visível consistente para navegação por teclado. */
+  :focus-visible {
+    outline: 2px solid var(--alarm);
+    outline-offset: 2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -106,7 +112,7 @@
    utilitárias do Tailwind direto no JSX. */
 @layer components {
   .btn {
-    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(16,24,32,0.04)] transition-colors duration-150 hover:bg-[#f4f7f9] hover:border-[#c9d3dc] disabled:cursor-wait disabled:opacity-55;
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(16,24,32,0.04)] transition-colors duration-150 hover:bg-[#f4f7f9] hover:border-[#c9d3dc] disabled:cursor-wait disabled:opacity-55;
   }
 
   .btn-primary {
@@ -117,12 +123,8 @@
     @apply border-whatsapp bg-whatsapp text-white hover:border-whatsapp-dark hover:bg-whatsapp-dark;
   }
 
-  .btn-ghost-light {
-    @apply border-white/45 bg-transparent text-white hover:border-white/70;
-  }
-
   .btn-small {
-    @apply min-h-[42px] px-3 py-2 text-[0.86rem];
+    @apply min-h-[44px] px-3 py-2 text-[0.86rem];
   }
 
   .btn-danger-ghost {
@@ -184,7 +186,7 @@
   }
 
   .segmented > button {
-    @apply min-h-[42px] flex-none cursor-pointer rounded-md border-0 bg-transparent px-4 py-2 font-semibold whitespace-nowrap text-muted;
+    @apply min-h-[44px] flex-none cursor-pointer rounded-md border-0 bg-transparent px-4 py-2 font-semibold whitespace-nowrap text-muted;
   }
 
   .segmented > button.active {

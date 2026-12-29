@@ -1,5 +1,11 @@
 import type { Unit } from "./types";
 
+/** Nomes dos meses (minúsculos), compartilhados pelas telas e impressões. */
+export const MONTH_NAMES = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+
 export const SEDE = "Rua Exemplo, 100, Centro, Belo Horizonte, MG";
 
 /** Coordenadas fictícias da sede de exemplo, para o mapa impresso. */

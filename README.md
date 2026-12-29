@@ -67,7 +67,7 @@ curva de aprendizado prejudicial às operações.
 - **Exportações** JSON/CSV para integração e pacote de portabilidade
   (`npm run handoff`), com documentação pensada para outro humano ou
   agente de IA assumir o projeto.
-- **Normas de referência**: catálogo CBMMG/MG (ITs 01–45, só
+- **Normas na base interna** (sem tela): catálogo CBMMG/MG (ITs 01–45, só
   metadados) com busca/filtros, lei/decreto, NBR/NFPA por tema, mapa
   serviço → normas e verificação de atualidade; sugestões por
   sistema no campo "normas" das NCs e do relatório

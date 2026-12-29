@@ -101,7 +101,7 @@ export function NormasField({
         ))}
       </div>
       <span className="mt-1.5 block text-[0.82rem] font-normal leading-relaxed text-muted">
-        Sugestões do catálogo CBMMG (tela Normas); edição livre. Ao
+        Sugestões da base de normas CBMMG; edição livre. Ao
         citar uma IT, registre item, edição e portaria. ITs 19, 20, 22
         e 36 são revogadas — nunca como regra vigente. O RT confirma a
         aplicabilidade antes de laudo/POP/proposta.

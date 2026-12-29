@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandMark } from "./BrandMark";
-import { formatDate } from "@/lib/routes";
+import { formatDate, MONTH_NAMES } from "@/lib/routes";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 import {
   formatClock,
@@ -10,10 +10,7 @@ import {
   type PeriodSchedule,
 } from "@/lib/schedule";
 
-const MONTHS = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
-];
+const MONTHS = MONTH_NAMES;
 
 const STATUS_LABEL: Record<AgendaItem["status"], string> = {
   planejada: "○ planejada",

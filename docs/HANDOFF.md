@@ -84,7 +84,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
   imprimir planejamento.
 - Imprimir mapa/quadro (A3 paisagem) e imprimir planejamento (A4
   paisagem) — prints independentes, ver `components/print.ts`.
-- **Normas de referência** (2026-12-29): tela Normas com o catálogo
+- **Normas de referência** (2026-12-29): base interna de normas com o catálogo
   CBMMG/MG (ITs 01–45, só metadados), lei/decreto, NBR/NFPA por tema,
   mapa serviço → normas dos POPs ENG 01–06 e verificação de
   atualidade de 29/12/2026; sugestões por sistema no campo "normas"
@@ -207,3 +207,5 @@ Postgres — ver `docs/ARQUITETURA.md`.
    estiver acessível). Ver `scripts/handoff.mjs`.
 5. Ao mudar algo relevante: atualize este arquivo, o `CHANGELOG.md` e,
    se a cópia de portfólio existir no seu fluxo, espelhe sem dados reais.
+
+- Revisão de 2026-12-29: agenda no celular abre em lista por dia (calendário a um toque, células com pontos de status sem nomes espremidos); limpeza de redundâncias e acessibilidade básica (foco visível, alvos ≥44px).

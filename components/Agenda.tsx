@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { PrintPlan } from "./PrintPlan";
 import { triggerPrint } from "./print";
-import { formatDate } from "@/lib/routes";
+import { formatDate, MONTH_NAMES } from "@/lib/routes";
 import {
   daySchedules,
   formatClock,
@@ -16,10 +16,7 @@ import { workdaysOfFirstTwoWeeks } from "@/lib/agenda";
 import { buildCalendarEvents, googleCalendarUrl } from "@/lib/calendar";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
-const MONTHS = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
-];
+const MONTHS = MONTH_NAMES;
 const WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
 function pad(n: number): string {
@@ -76,22 +73,25 @@ function shortUnitName(name: string): string {
  * "+N"): 2 no celular estreito, 3 a partir de 480px, 4 a partir de
  * 640px e 5 no desktop. As classes escondem os chips excedentes e
  * cada faixa tem seu próprio "+N" com a conta certa. */
+/* Prévia do calendário: no celular os nomes não cabem sem espremer,
+   então a célula mostra só dia, contagem e pontos de status; os nomes
+   aparecem a partir de 640px (2), 768px (3) e 1024px (5), com "+N"
+   para o restante em cada faixa. */
 const CHIP_VISIBILITY = [
-  "flex",
-  "flex",
-  "hidden min-[480px]:flex",
   "hidden min-[640px]:flex",
+  "hidden min-[640px]:flex",
+  "hidden min-[768px]:flex",
+  "hidden min-[1024px]:flex",
   "hidden min-[1024px]:flex",
 ];
 const PREVIEW_EXTRA_TIERS: { shown: number; className: string }[] = [
-  { shown: 2, className: "inline-flex min-[480px]:hidden" },
-  { shown: 3, className: "hidden min-[480px]:inline-flex min-[640px]:hidden" },
-  { shown: 4, className: "hidden min-[640px]:inline-flex min-[1024px]:hidden" },
+  { shown: 2, className: "hidden min-[640px]:inline-flex min-[768px]:hidden" },
+  { shown: 3, className: "hidden min-[768px]:inline-flex min-[1024px]:hidden" },
   { shown: 5, className: "hidden min-[1024px]:inline-flex" },
 ];
 const CELL_BASE =
-  "min-w-0 w-full rounded-xl min-h-[88px] p-1 flex flex-col items-stretch justify-start gap-1 text-left " +
-  "min-[480px]:min-h-[108px] min-[640px]:min-h-[128px] min-[640px]:p-1.5 " +
+  "min-w-0 w-full rounded-xl min-h-[58px] p-1.5 flex flex-col items-stretch justify-start gap-1 text-left " +
+  "min-[640px]:min-h-[118px] min-[640px]:p-1.5 " +
   "min-[768px]:min-h-[140px] min-[1024px]:min-h-[160px] min-[1024px]:p-2";
 
 interface AgendaProps {
@@ -127,6 +127,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   // Confirmação ao regenerar com ajustes manuais no mês: manter ou
   // descartar (o servidor também exige a escolha — 409 sem modo).
   const [confirmGenerate, setConfirmGenerate] = useState(false);
+  // No celular a lista por dia é a vista padrão (calendário de 7
+  // colunas fica apertado); o calendário continua a um toque.
+  const [mobileView, setMobileView] = useState<"lista" | "calendario">("lista");
 
   // Formulário do sheet
   const [formUnitId, setFormUnitId] = useState<number>(units[0]?.id ?? 0);
@@ -439,18 +442,18 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             {counts.late > 0 ? ` · ${counts.late} atrasadas` : ""}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2 mt-3.5 mb-4">
-          <button className="btn btn-primary btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_100%]" type="button" onClick={generate} disabled={busy}>
+        <div className="grid grid-cols-2 gap-2 mt-3.5 mb-4 min-[641px]:flex min-[641px]:flex-wrap">
+          <button className="btn btn-primary btn-small min-h-[48px] min-w-0 whitespace-normal col-span-2 min-[641px]:col-auto" type="button" onClick={generate} disabled={busy}>
             Gerar planejamento do mês
           </button>
-          <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={openAdd} disabled={busy}>
+          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={openAdd} disabled={busy}>
             Adicionar unidade
           </button>
-          <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={printPlan} disabled={busy || items === null}>
+          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null}>
             🖨 Imprimir planejamento
           </button>
           <a
-            className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]"
+            className="btn btn-small min-h-[48px] min-w-0 whitespace-normal"
             href={`/api/agenda/export?month=${monthKey(year, month)}`}
             download
             onClick={(e) => {
@@ -466,7 +469,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             📅 Exportar para Google Agenda (.ics)
           </a>
           {selectedDay && (
-            <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={() => setSelectedDay(null)}>
+            <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={() => setSelectedDay(null)}>
               Ver o mês todo
             </button>
           )}
@@ -496,32 +499,38 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               </button>
             </span>
           </label>
-          <p className="m-0 min-w-0 text-muted text-[0.88rem] leading-relaxed [overflow-wrap:anywhere]">
-            Capacidade do mês: {available} colaborador{available > 1 ? "es" : ""}{" "}
-            (parâmetro, sem nomes) · {capacity.routeDays} dia
-            {capacity.routeDays === 1 ? "" : "s"} de rota · ≈
-            {Math.round(capacity.totalMinutes / 60)}h estimadas no mês
-            {capacity.perDay.length > 0 &&
-              " · " +
-                capacity.perDay
-                  .map(
-                    ([day, load]) =>
-                      `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
-                  )
-                  .join(" · ")}
+          <p className="m-0 min-w-0 text-muted text-[0.9rem] leading-relaxed [overflow-wrap:anywhere]">
+            {capacity.routeDays} dia{capacity.routeDays === 1 ? "" : "s"} de
+            rota · ≈{Math.round(capacity.totalMinutes / 60)}h estimadas no
+            mês
             {outsideWindow > 0 &&
-              `. ${outsideWindow} unidade${outsideWindow > 1 ? "s" : ""} fora da janela das duas primeiras semanas (transbordo mínimo ou item manual)`}
-            . Visitas em horário comercial: expediente{" "}
-            {formatClock(WORK_HOURS.workdayStart)}–
-            {formatClock(WORK_HOURS.workdayEnd)}, atendimentos a partir das{" "}
-            {formatClock(WORK_HOURS.visitStart)}, almoço{" "}
-            {formatClock(WORK_HOURS.lunchStart)}–
-            {formatClock(WORK_HOURS.lunchEnd)}; os horários por período são
-            estimativas a partir da carga. Ao mudar o nº de colaboradores,
-            gere o planejamento de novo para o plano se adaptar (se
-            houver ajustes manuais no mês, o sistema pergunta se mantém
-            ou descarta).
+              ` · ${outsideWindow} fora da janela das duas primeiras semanas`}
+            . Ao mudar o nº de colaboradores, gere o planejamento de novo.
           </p>
+          <details className="text-muted text-[0.88rem]">
+            <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2">
+              Carga por dia e horário comercial
+            </summary>
+            <p className="m-0 mt-1 leading-relaxed [overflow-wrap:anywhere]">
+              Capacidade: {available} colaborador{available > 1 ? "es" : ""}{" "}
+              (parâmetro, sem nomes)
+              {capacity.perDay.length > 0 &&
+                " · " +
+                  capacity.perDay
+                    .map(
+                      ([day, load]) =>
+                        `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
+                    )
+                    .join(" · ")}
+              . Visitas em horário comercial: expediente{" "}
+              {formatClock(WORK_HOURS.workdayStart)}–
+              {formatClock(WORK_HOURS.workdayEnd)}, atendimentos a partir
+              das {formatClock(WORK_HOURS.visitStart)}, almoço{" "}
+              {formatClock(WORK_HOURS.lunchStart)}–
+              {formatClock(WORK_HOURS.lunchEnd)}; os horários por período
+              são estimativas a partir da carga.
+            </p>
+          </details>
           {capacity.overloadedPeriods > 0 && (
             <p className="alert alert-error" role="alert">
               Atenção: {capacity.overloadedPeriods} período
@@ -565,7 +574,25 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           </ul>
         </details>
 
-        <div className="grid grid-cols-7 gap-1.5 max-[640px]:gap-[3px]" role="grid" aria-label={`Calendário de ${MONTHS[month - 1]}`}>
+        <div className="segmented mb-3 w-full min-[768px]:hidden" role="group" aria-label="Vista da agenda no celular">
+          <button
+            type="button"
+            className={`flex-1 ${mobileView === "lista" ? "active" : ""}`}
+            aria-pressed={mobileView === "lista"}
+            onClick={() => setMobileView("lista")}
+          >
+            Lista por dia
+          </button>
+          <button
+            type="button"
+            className={`flex-1 ${mobileView === "calendario" ? "active" : ""}`}
+            aria-pressed={mobileView === "calendario"}
+            onClick={() => setMobileView("calendario")}
+          >
+            Calendário
+          </button>
+        </div>
+        <div className={`grid grid-cols-7 gap-1.5 max-[640px]:gap-1 ${mobileView === "lista" ? "max-[767px]:hidden" : ""}`} role="grid" aria-label={`Calendário de ${MONTHS[month - 1]}`}>
           {WEEKDAYS.map((day) => (
             <div className="min-w-0 truncate text-center text-[0.78rem] font-bold text-muted uppercase py-0.5 max-[640px]:text-[0.68rem]" key={day}>{day}</div>
           ))}
@@ -618,7 +645,25 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   )}
                 </span>
                 {dayItems.length > 0 && (
-                  <span className="flex w-full min-w-0 flex-col gap-[3px]" aria-hidden="true">
+                  <span className="flex flex-wrap gap-1 min-[640px]:hidden" aria-hidden="true">
+                    {dayItems.slice(0, 6).map((item) => (
+                      <span
+                        key={item.id}
+                        className={`h-2 w-2 rounded-full ${
+                          item.status === "concluida"
+                            ? "bg-ok"
+                            : item.status === "atrasada"
+                              ? "bg-danger"
+                              : isSelected
+                                ? "bg-white"
+                                : "bg-brand-2/50"
+                        }`}
+                      />
+                    ))}
+                  </span>
+                )}
+                {dayItems.length > 0 && (
+                  <span className="hidden w-full min-w-0 flex-col gap-[3px] min-[640px]:flex" aria-hidden="true">
                     {dayItems.slice(0, CHIP_VISIBILITY.length).map((item, chipIndex) => (
                       <span
                         key={item.id}

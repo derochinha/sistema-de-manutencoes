@@ -96,3 +96,5 @@ entre a primeira e a segunda semana ~4 unidades/dia sem nomes, visitas entre 8h 
 OpenStreetMap gratuito, nunca apagar registros. A cada mudança,
 atualize HANDOFF, CHANGELOG e o carimbo de versão.
 ```
+
+- Revisão de 2026-12-29: agenda no celular abre em lista por dia (calendário a um toque, células com pontos de status sem nomes espremidos); limpeza de redundâncias e acessibilidade básica (foco visível, alvos ≥44px).

@@ -1,7 +1,7 @@
 # NORMAS — catálogo de referência (CBMMG/MG)
 
 Base enviada pelo Misael em **2026-12-29** (ITs do CBMMG/MG + Lei
-Estadual 14.130/2001), integrada ao sistema na tela **Normas**
+Estadual 14.130/2001), integrada à base interna do sistema (sem tela própria, por decisão do Misael em 2026-12-29)
 (`lib/normas.ts` + `components/Normas.tsx`) e às sugestões do campo
 "normas" das NCs e do relatório (`components/NormasField.tsx`).
 
@@ -46,7 +46,7 @@ e entram só como referência bibliográfica.
 | 40 | Adequação de edificações | 2ª ed. | Portaria 69, Emenda 17 | vigente |
 | 45 | Fiscalização | 1ª ed. | Portaria 78/2025 | vigente |
 
-A tela **Normas** do sistema traz o catálogo completo (ITs 01–45),
+O catálogo interno completo (ITs 01–45) vive em `lib/normas.ts` e alimenta as sugestões de NC/relatório; não há tela de normas na interface.
 com busca e filtros relevantes/todas/revogadas.
 
 ## Revogadas — nunca como regra vigente
