@@ -5,6 +5,9 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **README de apresentação**: reescrito (sanitizado, dados fictícios)
+  com escopo, funcionalidades e tabela de tecnologias com
+  percentuais por linhas versionadas.
 - **Textos sem contagem fixa**: comentários e textos que citavam um
   nº fixo de cadastros ficaram genéricos, para o cadastro poder
   crescer sem a documentação ficar desatualizada.

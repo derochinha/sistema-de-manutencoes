@@ -1,111 +1,138 @@
-# Sistema de Manutenções
+# 🔥 Sistema de Manutenções
 
 > **Projeto vibe coded.** Este sistema foi criado por mim, Misael Rocha, em
-> parceria com uma IA (Mimo, assistente pessoal da Meta): eu descrevi o
-> problema, as regras do meu trabalho e fui testando e ajustando em conversa;
-> a IA escreveu o código. Faz parte do meu portfólio do que construo com IA —
-> sem fingir que digitei cada linha.
+> parceria com uma IA: eu descrevi o problema, as regras do meu trabalho e
+> fui testando e ajustando em conversa; a IA escreveu o código. Faz parte
+> do meu portfólio do que construo com IA — sem fingir que digitei cada
+> linha.
 
-Sou Líder de Operações Técnicas na **Jumper Elétrica**, empresa de sistemas
-de alarme e combate a incêndio. Este é um sistema web para gerir as
-manutenções preventivas nas unidades dos nossos clientes, espalhadas pela
-região metropolitana de Belo Horizonte.
-Nasceu de uma necessidade real do meu trabalho: controlar quais unidades já
-foram visitadas no mês, quais estão vencendo, as pendências de cada visita e
-a melhor rota para atender cada grupo de unidades.
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8?logo=tailwindcss&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-3ecf8e?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-black?logo=vercel)
 
-> Nesta versão pública, os cadastros são **dados fictícios de exemplo**.
-> A versão de uso real roda com os dados verdadeiros da operação.
+Sou **Líder de Operações Técnicas** na **Jumper Elétrica**, empresa de
+sistemas de alarme e combate a incêndio. Este é o sistema web que uso
+para gerir as manutenções preventivas nas unidades dos nossos clientes,
+espalhadas pela região metropolitana de Belo Horizonte: quais unidades
+já foram visitadas no mês, quais estão vencendo, as pendências de cada
+visita e a melhor rota para atender cada grupo de unidades.
+
+> Nesta versão pública, os cadastros são **dados fictícios de exemplo**
+> (redes e unidades inventadas). A versão de uso real roda com os dados
+> verdadeiros da operação, em repositório privado.
+
+## Escopo: gestão × execução
+
+Este sistema é a camada de **gestão** (planejamento, agenda, rotas,
+vencimentos, pendências e prazos). A **execução** — checklist de campo,
+fotos, assinaturas e relatório de campo — fica no **Produttivo**,
+ferramenta oficial da empresa. Aqui a visita é um **espelho de gestão**:
+data, referência/link do relatório de campo e controle de status/prazo
+do relatório do responsável técnico (RT), sem redigitar a execução.
+Essa fronteira foi uma decisão de projeto: um app de campo novo teria
+curva de aprendizado prejudicial às operações.
 
 ## O que ele faz
 
-- **Painel do mês**: quantas manutenções existem, quantas já foram visitadas
-  no mês e quantas pendências estão abertas.
-- **Unidades agrupadas por rota**, com filtro por cliente e busca.
-- **Confirmação de visita como espelho de gestão**: este sistema é
-  **gestão** (planejamento, agenda, rotas, vencimentos, pendências e
-  prazos); a **execução** — checklist de campo, fotos, assinaturas e
-  relatório de campo — fica no **Produttivo**, ferramenta oficial da
-  empresa. Aqui a visita guarda só data, referência/link do relatório do
-  Produttivo, controle de status/prazo do relatório do responsável
-  técnico (RT) e pendência opcional, sem redigitar o que foi executado.
-  O painel do mês mostra quantos relatórios do RT estão pendentes.
-- **Pendências** que podem ser abertas, resolvidas e reabertas.
-- **Próximo vencimento** calculado a partir da última visita e da
-  periodicidade (mensal, trimestral etc.).
-- **Rota completa no Google Maps** por agrupamento: sai da sede, passa pelas
-  paradas na ordem cadastrada e volta.
-- **Envio da rota pelo WhatsApp**, com a lista de paradas, a situação de cada
-  unidade e o link da rota — por grupo, por unidade ou todas de uma vez.
-- **Botão "Imprimir mapa/quadro"**: gera um quadro imprimível (paisagem) com mapa esquemático das rotas a partir das coordenadas cadastradas e checklist de visitas do mês, sem depender de serviços externos de mapa.
-- **Botão "Imprimir planejamento"** na agenda: imprime o mês exibido (dias de rota, paradas, status, carga estimada e espaço de anotação), coexistindo com o quadro sem um vazar no outro.
-- **Portabilidade e integração**: documentação viva em `docs/` (comece por [`docs/HANDOFF.md`](docs/HANDOFF.md)), exportação de dados JSON/CSV para outros sistemas (admin, sem senhas/hashes) e `npm run handoff`, que gera um pacote .zip datado com código + docs (+ snapshot de dados se o banco estiver acessível) para levar o projeto a outro ambiente ou agente.
-- **Agenda mensal flexível e editável**: calendário do mês com planejamento
-  automático que distribui todas as manutenções na **primeira quinzena**
-  (dias 1–15, só dias úteis sem feriados), um agrupamento de rota por vez,
-  espalhado pelos dias úteis da quinzena. O nº de colaboradores é só um
-  parâmetro de capacidade (sem nomes): controla quantas rotas/unidades cabem
-  por dia e por período conforme a carga estimada (deslocamento + tempo de
-  atendimento do cadastro); se não couber na quinzena, o plano compacta e
-  avisa na tela em vez de vazar para a segunda quinzena. Sem tempo de
-  atendimento cadastrado, a carga estima pelo tipo de serviço da unidade
-  ("Casa de Bombas + Central de Alarme", "Apenas Central de Alarme" ou
-  "Apenas Casa de Bombas"). Edição livre de
-  data, período e observação — item editado vira manual e não é sobrescrito
-  ao regenerar; confirmar a visita marca o item como concluído.
-- **Interface** intuitiva e mobile-first, com identidade que remete a
-  combate a incêndio sem carregar: grafite técnico, vermelho/laranja de
-  alarme como destaque pontual, marca de chama discreta e estados
-  (visitada/pendente/atrasada/pendência) com símbolo além da cor. As cores
-  vivem em variáveis CSS, prontas para trocar pela identidade oficial da
-  empresa quando ela chegar.
-- **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria
-  o administrador, que cadastra o restante da equipe. Todo mundo vê e grava
-  nos mesmos dados, de qualquer dispositivo.
+- **Painel do mês**: feitas/total, visitadas, faltam/vencidas,
+  pendências abertas e relatórios do RT pendentes.
+- **Unidades agrupadas por rota**, com filtro por cliente, busca e
+  detalhe completo (endereço, tipo de serviço, contato, histórico,
+  pendências).
+- **Rotas no Google Maps** por agrupamento e por unidade, com envio
+  pelo **WhatsApp** e cópia de link.
+- **Agenda mensal** flexível e editável, com planejamento automático:
+  - concentra as manutenções na **primeira semana do mês** (primeiros
+    5 dias úteis), mirando **~4 unidades/dia**;
+  - **horário comercial/CLT**: visitas só dentro da janela do
+    expediente, com almoço fora da conta — o automático nunca agenda
+    fora do horário e mostra início/término estimados por período;
+  - capacidade por **nº de colaboradores** (parâmetro, sem nomes),
+    unidades com muitos dispositivos distribuídas em dias mais leves,
+    feriados nacionais fora, periodicidades diferentes por unidade e
+    edição manual preservada ao regenerar;
+  - **calendário com prévia** das unidades de cada dia (status em chips).
+- **Google Agenda**: exportação do mês em **.ics** e link
+  "Adicionar ao Google Agenda" por rota/dia.
+- **Impressão**: quadro de rotas com mapa esquemático (A3 paisagem) e
+  folha de planejamento mensal (A4 paisagem), independentes.
+- **Exportações** JSON/CSV para integração e pacote de portabilidade
+  (`npm run handoff`), com documentação pensada para outro humano ou
+  agente de IA assumir o projeto.
+- **Login próprio** (sem cadastro público; administrador cria os
+  usuários) e interface responsiva do celular ao desktop, com
+  identidade visual contida de combate a incêndio.
 
-## Stack
+## Tecnologias
 
-- **Next.js** (App Router, TypeScript, React) — interface pensada primeiro
-  para celular, porque o uso é em campo.
-- **Postgres** (Supabase) via `pg`, com criação automática das tabelas e dos
-  cadastros de exemplo na primeira execução.
-- **Vercel** para hospedagem.
-- Autenticação própria: senha com hash scrypt + salt e cookie de sessão
-  `httpOnly` assinado com HMAC. Sem dependência de serviço externo de login.
+| Tecnologia | Uso no sistema | % |
+|---|---|---|
+| **TypeScript (TS/TSX)** | Aplicação inteira: telas, APIs, regras da agenda, banco/migrações | ████████████████ 78.2% |
+| **Markdown (docs)** | HANDOFF, arquitetura, modelo de dados, API, changelog e este README | ██ 9.1% |
+| **CSS (Tailwind v4)** | Tema/identidade, primitivas e folhas de impressão A3/A4 | █ 6.8% |
+| **JSON/YAML (config)** | package.json, tsconfig e OpenAPI da API | █ 3.7% |
+| **JavaScript** | Config do PostCSS e script do pacote de handoff | █ 1.9% |
+| **Outros** | `.env.example` e `.gitignore` | █ 0.3% |
+| **SVG** | Ícone da aba (chama sobre grafite) | █ 0.1% |
 
-## Como rodar
+_Método: linhas dos arquivos versionados deste repositório (código-fonte,
+docs e configuração), excluindo `node_modules`, `.next`,
+`package-lock.json`, binários e gerados. SQL não aparece como arquivo
+próprio: o schema e as migrações idempotentes vivem em `lib/db.ts`
+(TypeScript)._
 
-Pré-requisitos: Node 20+ e um banco Postgres (Supabase, Neon ou local).
+Stack: **Next.js 16** (App Router) + **React 19** + **TypeScript**,
+**Tailwind CSS v4** (tema sobre variáveis CSS de identidade; folhas de
+impressão em CSS comum dedicado), **PostgreSQL** (Supabase em produção,
+via `pg`), deploy na **Vercel**, autenticação própria (senha com
+**scrypt** + salt, cookie de sessão `httpOnly` assinado com **HMAC**).
+
+## Rodar local (com os dados de exemplo)
+
+Pré-requisitos: Node.js 20+ e um Postgres acessível.
 
 ```bash
 npm install
-cp .env.example .env.local   # preencha DATABASE_URL e AUTH_SECRET
-npm run dev
+cp .env.example .env.local   # preencha as variáveis abaixo
+npm run dev                  # http://localhost:3000
 ```
 
-Variáveis de ambiente:
+Variáveis de ambiente (só os nomes):
 
-| Variável | Descrição |
-| --- | --- |
-| `DATABASE_URL` | URL de conexão do Postgres. Na Vercel, a integração do Supabase cria `POSTGRES_URL` e o sistema também a reconhece. |
-| `AUTH_SECRET` | Segredo de pelo menos 32 caracteres para assinar as sessões. |
+| Variável | Para quê |
+|---|---|
+| `DATABASE_URL` | Conexão Postgres (ou as `POSTGRES_*` da integração Supabase na Vercel) |
+| `AUTH_SECRET` | Segredo de assinatura do cookie de sessão (32+ caracteres aleatórios) |
 
-Na primeira abertura, o sistema cria as tabelas, insere os cadastros de
-exemplo e pede a criação da conta de administrador.
+Na primeira requisição as tabelas são criadas e os cadastros de exemplo
+semeados automaticamente. Sem usuários no banco, o primeiro acesso cria
+o administrador; depois só o admin cria usuários.
 
-## Como foi construído
+## Comandos
 
-O processo foi conversacional, em etapas:
+```bash
+npm run dev         # desenvolvimento
+npm run build       # build de produção
+npm run start       # sobe o build
+npm run typecheck   # checagem de tipos
+npm run handoff     # pacote de portabilidade .zip (código + docs [+ dados])
+```
 
-1. Levantei as unidades atendidas e agrupei por proximidade para formar as
-   rotas.
-2. A IA montou uma primeira versão do sistema para eu testar o fluxo
-   (painel, visitas, pendências).
-3. Pedi os links de rota por agrupamento e o envio direto para o WhatsApp.
-4. Para a equipe usar junto, migramos para uma versão web com banco
-   compartilhado e login, publicada na Vercel com Supabase.
-5. Ajustes finos vieram do uso: vencimentos, histórico, gestão de usuários.
+## Estrutura e documentação
 
-O que eu fiz: o problema, os dados, as regras, os testes e as decisões.
-O que a IA fez: o código, a estrutura e a publicação. É assim que pretendo
-seguir construindo — e este repositório é o registro disso.
+```
+app/          páginas e rotas de API (App Router)
+components/   interface (agenda, detalhe, impressão, usuários…)
+lib/          regras de negócio (agenda, horário comercial, calendário,
+              seed, banco/migrações, auth, exportação)
+docs/         HANDOFF (entrada), arquitetura, modelo de dados, API
+scripts/      pacote de handoff
+```
+
+Comece por [`docs/HANDOFF.md`](docs/HANDOFF.md) — escopo, estado, regras
+e decisões — e veja [`CHANGELOG.md`](CHANGELOG.md) para o histórico de
+entregas. O sistema roda em qualquer host Node + Postgres, não só
+Vercel/Supabase.
