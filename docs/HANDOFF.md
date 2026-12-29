@@ -8,7 +8,7 @@
 >
 > **Assumindo o projeto?** Comece por
 > [`COMECE-AQUI.md`](COMECE-AQUI.md): ordem de leitura, carimbo de
-> versão (commit `__COMMIT_PUBLICO__`, 2026-12-29), regras vigentes
+> versão (commit `bd85e7d9b666a316acbb7b0cf29c7fd15150aee7`, 2026-12-29), regras vigentes
 > e prompt pronto para o próximo agente.
 
 ## O que é
