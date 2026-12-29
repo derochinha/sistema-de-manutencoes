@@ -60,6 +60,7 @@ export interface Unit {
   /** Coordenadas para o mapa impresso (opcionais). */
   lat: number | null;
   lng: number | null;
+  heavy: boolean;
   visits: Visit[];
   pendencies: Pendency[];
 }

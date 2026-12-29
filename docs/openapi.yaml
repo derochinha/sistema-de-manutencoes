@@ -189,7 +189,7 @@ components:
       properties:
         id: { type: integer }
         name: { type: string }
-        client: { type: string, enum: [pardini, jumper] }
+        client: { type: string, enum: [rede-a, rede-b] }
         address: { type: string }
         city: { type: string }
         routeGroup: { type: string }
@@ -208,7 +208,7 @@ components:
         id: { type: integer }
         unitId: { type: integer }
         unitName: { type: string }
-        client: { type: string, enum: [pardini, jumper] }
+        client: { type: string, enum: [rede-a, rede-b] }
         routeGroup: { type: string }
         plannedDate: { type: string, format: date }
         period: { type: string, enum: [manha, tarde] }

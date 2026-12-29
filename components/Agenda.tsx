@@ -38,10 +38,56 @@ const STATUS_LABEL: Record<AgendaItem["status"], string> = {
   atrasada: "▲ atrasada",
 };
 const STATUS_CLASS: Record<AgendaItem["status"], string> = {
-  planejada: "neutral",
-  concluida: "ok",
-  atrasada: "danger",
+  planejada: "badge-neutral",
+  concluida: "badge-ok",
+  atrasada: "badge-danger",
 };
+const STATUS_SYMBOL: Record<AgendaItem["status"], string> = {
+  planejada: "○",
+  concluida: "✓",
+  atrasada: "▲",
+};
+const STATUS_WORD: Record<AgendaItem["status"], string> = {
+  planejada: "planejada",
+  concluida: "concluída",
+  atrasada: "atrasada",
+};
+
+/** Nome curto para a prévia no calendário: sem prefixo comum
+ * (remove prefixos comuns, mantém números). */
+function shortUnitName(name: string): string {
+  const cleaned = name
+    .replace(/^IHP\s+/i, "")
+    .replace(/^ECOAR\s+/i, "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .replace(/^Padre\s+/i, "Pe. ")
+    .replace(/^Santo\s+/i, "Sto. ")
+    .replace(/\s+Patologia$/i, "")
+    .trim();
+  return cleaned || name;
+}
+
+/** Quantos nomes a prévia mostra por largura de tela (o restante vira
+ * "+N"): 2 no celular estreito, 3 a partir de 480px, 4 a partir de
+ * 640px e 5 no desktop. As classes escondem os chips excedentes e
+ * cada faixa tem seu próprio "+N" com a conta certa. */
+const CHIP_VISIBILITY = [
+  "flex",
+  "flex",
+  "hidden min-[480px]:flex",
+  "hidden min-[640px]:flex",
+  "hidden min-[1024px]:flex",
+];
+const PREVIEW_EXTRA_TIERS: { shown: number; className: string }[] = [
+  { shown: 2, className: "inline-flex min-[480px]:hidden" },
+  { shown: 3, className: "hidden min-[480px]:inline-flex min-[640px]:hidden" },
+  { shown: 4, className: "hidden min-[640px]:inline-flex min-[1024px]:hidden" },
+  { shown: 5, className: "hidden min-[1024px]:inline-flex" },
+];
+const CELL_BASE =
+  "min-w-0 w-full rounded-xl min-h-[88px] p-1 flex flex-col items-stretch justify-start gap-1 text-left " +
+  "min-[480px]:min-h-[108px] min-[640px]:min-h-[128px] min-[640px]:p-1.5 " +
+  "min-[768px]:min-h-[140px] min-[1024px]:min-h-[160px] min-[1024px]:p-2";
 
 interface AgendaProps {
   units: Unit[];
@@ -131,7 +177,11 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       const type = (unit?.serviceType ?? "").toLowerCase();
       const service =
         unit?.serviceMinutes ??
-        (type.includes("alarme") && type.includes("bomba") ? 60 : 40);
+        (unit?.heavy
+          ? 120
+          : type.includes("alarme") && type.includes("bomba")
+            ? 60
+            : 40);
       const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
       day.units += 1;
       day.minutes += service;
@@ -275,56 +325,56 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   }
 
   return (
-    <section aria-label="Agenda mensal">
-      <div className="card agenda-head">
-        <div className="agenda-nav">
+    <section aria-label="Agenda mensal" className="min-w-0">
+      <div className="card shadow-sm max-[480px]:px-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
-            className="btn small"
+            className="btn btn-small min-w-[44px] min-h-[44px] max-[640px]:flex-[1_1_0]"
             type="button"
             aria-label="Mês anterior"
             onClick={() => setYearMonth(shiftMonth(year, month, -1))}
           >
             ‹
           </button>
-          <h2>
+          <h2 className="m-0 min-w-0 text-[1.15rem] text-brand capitalize [overflow-wrap:anywhere] max-[640px]:flex-[1_1_100%] max-[640px]:order-[-1] max-[640px]:text-center">
             {MONTHS[month - 1]} de {year}
           </h2>
           <button
-            className="btn small"
+            className="btn btn-small min-w-[44px] min-h-[44px] max-[640px]:flex-[1_1_0]"
             type="button"
             aria-label="Próximo mês"
             onClick={() => setYearMonth(shiftMonth(year, month, 1))}
           >
             ›
           </button>
-          <span className="spacer" />
-          <span className="note">
+          <span className="flex-1 max-[640px]:hidden" />
+          <span className="min-w-0 text-muted text-[0.88rem] [overflow-wrap:anywhere] max-[640px]:flex-[1_1_100%] max-[640px]:text-center">
             {counts.total} planejadas · {counts.done} concluídas
             {counts.late > 0 ? ` · ${counts.late} atrasadas` : ""}
           </span>
         </div>
-        <div className="group-actions">
-          <button className="btn primary small" type="button" onClick={generate} disabled={busy}>
+        <div className="flex flex-wrap gap-2 mt-3.5 mb-4">
+          <button className="btn btn-primary btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_100%]" type="button" onClick={generate} disabled={busy}>
             Gerar planejamento do mês
           </button>
-          <button className="btn small" type="button" onClick={openAdd} disabled={busy}>
+          <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={openAdd} disabled={busy}>
             Adicionar unidade
           </button>
-          <button className="btn small" type="button" onClick={printPlan} disabled={busy || items === null}>
+          <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={printPlan} disabled={busy || items === null}>
             🖨 Imprimir planejamento
           </button>
           {selectedDay && (
-            <button className="btn small" type="button" onClick={() => setSelectedDay(null)}>
+            <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={() => setSelectedDay(null)}>
               Ver o mês todo
             </button>
           )}
         </div>
-        <div className="agenda-team">
-          <label className="field agenda-available">
+        <div className="border-t border-line pt-4 mb-2 grid gap-3">
+          <label className="field mb-0 min-w-0">
             <span>Colaboradores disponíveis (capacidade)</span>
-            <span className="stepper">
+            <span className="inline-flex flex-wrap items-center gap-3 max-w-full">
               <button
-                className="btn small"
+                className="btn btn-small min-w-[48px] min-h-[48px]"
                 type="button"
                 aria-label="Diminuir colaboradores"
                 disabled={busy || available <= 1}
@@ -332,9 +382,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               >
                 −
               </button>
-              <strong>{available}</strong>
+              <strong className="text-[1.15rem] min-w-[24px] text-center">{available}</strong>
               <button
-                className="btn small"
+                className="btn btn-small min-w-[48px] min-h-[48px]"
                 type="button"
                 aria-label="Aumentar colaboradores"
                 disabled={busy || available >= 20}
@@ -344,7 +394,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               </button>
             </span>
           </label>
-          <p className="note agenda-capacity">
+          <p className="m-0 min-w-0 text-muted text-[0.88rem] leading-relaxed [overflow-wrap:anywhere]">
             Capacidade do mês: {available} colaborador{available > 1 ? "es" : ""}{" "}
             (parâmetro, sem nomes) · {capacity.routeDays} dia
             {capacity.routeDays === 1 ? "" : "s"} de rota · ≈
@@ -361,7 +411,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             para o plano se adaptar (itens manuais são preservados).
           </p>
           {capacity.overloadedPeriods > 0 && (
-            <p className="alert error" role="alert">
+            <p className="alert alert-error" role="alert">
               Atenção: {capacity.overloadedPeriods} período
               {capacity.overloadedPeriods > 1 ? "s estão" : " está"} acima da
               capacidade estimada de {available} colaborador
@@ -372,47 +422,117 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             </p>
           )}
         </div>
-        <details className="agenda-rules">
-          <summary>Como o planejamento automático funciona</summary>
-          <ul>
+        <details className="mt-1 mb-4 text-muted text-[0.9rem]">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2 [overflow-wrap:anywhere]">Como o planejamento automático funciona</summary>
+          <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
             <li>Todas as manutenções ficam na <strong>primeira quinzena do mês (dias 1–15)</strong>, só em dias úteis (seg–sex) fora dos feriados nacionais. O automático nunca agenda depois do dia 15; edição manual continua livre para qualquer dia.</li>
             <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, espalhado pelos dias úteis da quinzena.</li>
             <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo e menos dias de rota; com 1, os dias se espalham mais pela quinzena.</li>
             <li>Se a capacidade não couber na quinzena, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de vazar para a segunda quinzena.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
-            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
+            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 120 min para as unidades pesadas — as unidades marcadas como pesadas no cadastro —, 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
+            <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o mês ganha um dia de rota extra e o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
           </ul>
         </details>
 
-        <div className="calendar" role="grid" aria-label={`Calendário de ${MONTHS[month - 1]}`}>
+        <div className="grid grid-cols-7 gap-1.5 max-[640px]:gap-[3px]" role="grid" aria-label={`Calendário de ${MONTHS[month - 1]}`}>
           {WEEKDAYS.map((day) => (
-            <div className="cal-weekday" key={day}>{day}</div>
+            <div className="min-w-0 truncate text-center text-[0.78rem] font-bold text-muted uppercase py-0.5 max-[640px]:text-[0.68rem]" key={day}>{day}</div>
           ))}
           {calendarCells.map((iso, index) => {
-            if (!iso) return <div className="cal-cell empty" key={`e-${index}`} />;
+            if (!iso) return <div className={`${CELL_BASE} border-0 bg-transparent cursor-default text-ink`} key={`e-${index}`} aria-hidden="true" />;
             const dayItems = byDay.get(iso) ?? [];
             const hasLate = dayItems.some((i) => i.status === "atrasada");
             const allDone =
               dayItems.length > 0 && dayItems.every((i) => i.status === "concluida");
+            const isSelected = iso === selectedDay;
+            const previewLabel = dayItems
+              .map((i) => `${i.unitName} (${STATUS_WORD[i.status]})`)
+              .join(", ");
             return (
               <button
                 key={iso}
                 type="button"
                 className={[
-                  "cal-cell",
-                  iso === todayIso ? "today" : "",
-                  iso === selectedDay ? "selected" : "",
-                  hasLate ? "late" : "",
-                  allDone ? "done" : "",
+                  CELL_BASE,
+                  "border border-line shadow-sm cursor-pointer",
+                  isSelected ? "bg-brand text-white" : "bg-[#fbfcfb] text-ink",
+                  iso === todayIso
+                    ? "outline-2 -outline-offset-2 outline-alarm"
+                    : "",
                 ].join(" ")}
                 onClick={() => setSelectedDay(selectedDay === iso ? null : iso)}
-                aria-label={`${formatDate(iso)}: ${dayItems.length} itens`}
+                aria-label={`${formatDate(iso)}: ${dayItems.length} itens${previewLabel ? `: ${previewLabel}` : ""}`}
+                aria-pressed={isSelected}
+                title={previewLabel || undefined}
               >
-                <span className="cal-day">{Number(iso.slice(8, 10))}</span>
+                <span className="flex w-full min-w-0 items-center gap-1">
+                  <span className="font-bold text-[0.92rem] leading-none max-[640px]:text-[0.85rem]">{Number(iso.slice(8, 10))}</span>
+                  {iso === todayIso && (
+                    <span className="sr-only">hoje</span>
+                  )}
+                  {dayItems.length > 0 && (
+                    <span
+                      className={`ml-auto shrink-0 rounded-full min-w-[20px] text-center text-[0.74rem] leading-[1.35] font-bold px-1 text-white max-[480px]:min-w-[17px] max-[480px]:text-[0.68rem] ${
+                        allDone
+                          ? "bg-ok"
+                          : hasLate
+                            ? "bg-danger"
+                            : isSelected
+                              ? "bg-alarm"
+                              : "bg-brand"
+                      }`}
+                    >
+                      {dayItems.length}
+                    </span>
+                  )}
+                </span>
                 {dayItems.length > 0 && (
-                  <span className="cal-count">{dayItems.length}</span>
+                  <span className="flex w-full min-w-0 flex-col gap-[3px]" aria-hidden="true">
+                    {dayItems.slice(0, CHIP_VISIBILITY.length).map((item, chipIndex) => (
+                      <span
+                        key={item.id}
+                        className={[
+                          CHIP_VISIBILITY[chipIndex],
+                          "min-w-0 items-center gap-[3px] rounded-md px-[3px] py-[2px] min-[480px]:px-1 text-[0.62rem] leading-[1.2] font-semibold",
+                          "min-[480px]:text-[0.68rem] min-[640px]:px-1.5 min-[640px]:text-[0.72rem] min-[1024px]:text-[0.78rem]",
+                          isSelected
+                            ? item.status === "concluida"
+                              ? "bg-ok text-white"
+                              : item.status === "atrasada"
+                                ? "bg-danger text-white"
+                                : "bg-white/20 text-white"
+                            : item.status === "concluida"
+                              ? "bg-ok-bg text-ok"
+                              : item.status === "atrasada"
+                                ? "bg-danger-bg text-danger"
+                                : "bg-neutral-bg text-brand-2",
+                        ].join(" ")}
+                      >
+                        <span className="shrink-0">{STATUS_SYMBOL[item.status]}</span>
+                        <span className="min-w-0 truncate">{shortUnitName(item.unitName)}</span>
+                      </span>
+                    ))}
+                    {PREVIEW_EXTRA_TIERS.filter(
+                      (tier) => dayItems.length > tier.shown,
+                    ).map((tier) => (
+                      <span
+                        key={tier.shown}
+                        className={[
+                          tier.className,
+                          "items-center self-start rounded-md border border-dashed px-[3px] py-[2px] min-[480px]:px-1 text-[0.62rem] leading-[1.2] font-bold",
+                          "min-[480px]:text-[0.68rem] min-[640px]:px-1.5 min-[640px]:text-[0.72rem] min-[1024px]:text-[0.78rem]",
+                          isSelected
+                            ? "border-white/45 text-white"
+                            : "border-line text-muted",
+                        ].join(" ")}
+                      >
+                        +{dayItems.length - tier.shown}
+                      </span>
+                    ))}
+                  </span>
                 )}
               </button>
             );
@@ -421,18 +541,18 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       </div>
 
       {error && (
-        <div className="card">
-          <div className="alert error" role="alert">{error}</div>
-          <button className="btn primary small" type="button" onClick={() => void load()}>
+        <div className="card shadow-sm">
+          <div className="alert alert-error [overflow-wrap:anywhere]" role="alert">{error}</div>
+          <button className="btn btn-primary btn-small min-h-[44px] max-[640px]:w-full" type="button" onClick={() => void load()}>
             Tentar de novo
           </button>
         </div>
       )}
 
-      {items === null && !error && <div className="card empty">Carregando a agenda…</div>}
+      {items === null && !error && <div className="card shadow-sm text-muted text-center px-3 py-7 max-[640px]:py-3.5">Carregando a agenda…</div>}
 
       {items !== null && visibleDays.length === 0 && (
-        <div className="card empty">
+        <div className="card shadow-sm text-muted text-center px-3 py-7 max-[640px]:py-3.5 [overflow-wrap:anywhere]">
           {selectedDay
             ? "Nada planejado neste dia."
             : "Nada planejado neste mês ainda. Toque em “Gerar planejamento do mês”."}
@@ -442,28 +562,28 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       {visibleDays.map(([day, dayItems]) => {
         const groupsInDay = [...new Set(dayItems.map((i) => i.routeGroup))];
         return (
-          <section className="card" key={day} aria-label={`Agenda de ${formatDate(day)}`}>
-            <div className="group-head">
-              <h2>
+          <section className="card shadow-sm min-w-0" key={day} aria-label={`Agenda de ${formatDate(day)}`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
+              <h2 className="m-0 text-[1.12rem] text-brand pl-2.5 border-l-4 border-alarm leading-[1.25] [overflow-wrap:anywhere] min-w-0">
                 {formatDate(day)} · {weekdayLabel(day)}
               </h2>
-              {day === todayIso && <span className="badge ok">hoje</span>}
+              {day === todayIso && <span className="badge badge-ok">hoje</span>}
             </div>
             {groupsInDay.map((routeGroup) => {
               const groupItems = dayItems.filter((i) => i.routeGroup === routeGroup);
               return (
-                <div className="agenda-group" key={routeGroup}>
-                  <div className="agenda-group-head">
-                    <strong>{routeGroup}</strong>
-                    <span className="badge neutral">
+                <div className="mt-4 min-w-0" key={routeGroup}>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 mb-2.5">
+                    <strong className="min-w-0 [overflow-wrap:anywhere]">{routeGroup}</strong>
+                    <span className="badge badge-neutral">
                       {clientLabel(groupItems[0])}
                     </span>
-                    <span className="note">
+                    <span className="text-muted text-[0.88rem]">
                       {groupItems[0].period === "manha" ? "manhã" : "tarde"}
                     </span>
-                    <span className="spacer" />
+                    <span className="flex-1 max-[640px]:hidden" />
                     <button
-                      className="btn small"
+                      className="btn btn-small min-h-[44px] max-[640px]:flex-[1_1_100%]"
                       type="button"
                       onClick={() =>
                         openMoveGroup(routeGroup, day, groupItems[0].period)
@@ -472,26 +592,26 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                       Mover rota
                     </button>
                   </div>
-                  <ul className="unit-list">
+                  <ul className="list-none m-0 p-0 grid gap-3">
                     {groupItems.map((item) => (
-                      <li className="unit-item" key={item.id}>
-                        <div className="main">
-                          <div className="name">{item.unitName}</div>
-                          <div className="meta">
+                      <li className="border border-line rounded-xl shadow-sm px-3.5 py-3 flex flex-wrap gap-x-3.5 gap-y-2.5 items-center bg-unit-bg max-[640px]:p-3 min-w-0" key={item.id}>
+                        <div className="flex-[1_1_260px] min-w-0 max-[640px]:flex-[1_1_100%]">
+                          <div className="text-[1.02rem] font-bold [overflow-wrap:anywhere] min-w-0">{item.unitName}</div>
+                          <div className="flex flex-wrap gap-1.5 mt-1.5 items-center">
                             <span className={`badge ${STATUS_CLASS[item.status]}`}>
                               {STATUS_LABEL[item.status]}
                             </span>
-                            <span className="badge neutral">
+                            <span className="badge badge-neutral">
                               {item.period === "manha" ? "manhã" : "tarde"}
                             </span>
                             {item.source === "manual" && (
-                              <span className="badge neutral">manual</span>
+                              <span className="badge badge-neutral">manual</span>
                             )}
-                            {item.notes && <span className="due">{item.notes}</span>}
+                            {item.notes && <span className="min-w-0 text-[0.86rem] text-muted [overflow-wrap:anywhere]">{item.notes}</span>}
                           </div>
                         </div>
                         <button
-                          className="btn small"
+                          className="btn btn-small min-h-[44px] max-[640px]:flex-[1_1_100%]"
                           type="button"
                           onClick={() => openEdit(item)}
                         >
@@ -523,21 +643,21 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       />
 
       {sheet && (
-        <div className="overlay" role="dialog" aria-modal="true">
-          <div className="sheet">
-            <div className="sheet-head">
-              <h2>
+        <div className="fixed inset-0 bg-[rgba(24,26,30,0.58)] z-40 grid items-end justify-items-center min-[720px]:place-items-center min-[720px]:p-6" role="dialog" aria-modal="true">
+          <div className="bg-surface w-full min-w-0 max-w-[680px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-[18px] shadow-sm min-[720px]:rounded-[18px] p-5 max-[640px]:px-3.5 max-[640px]:pt-4 max-[640px]:pb-[calc(16px+env(safe-area-inset-bottom))]">
+            <div className="flex flex-wrap items-start gap-3 mb-3">
+              <h2 className="m-0 text-[1.25rem] text-brand flex-1 [overflow-wrap:anywhere] min-w-0">
                 {sheet.kind === "edit" && `Editar · ${sheet.item.unitName}`}
                 {sheet.kind === "add" && "Adicionar unidade à agenda"}
                 {sheet.kind === "move-group" && `Mover rota · ${sheet.routeGroup}`}
               </h2>
-              <button className="btn small" type="button" onClick={() => setSheet(null)}>
+              <button className="btn btn-small min-h-[44px] shrink-0" type="button" onClick={() => setSheet(null)}>
                 Fechar
               </button>
             </div>
-            <div>
+            <div className="min-w-0">
               {sheet.kind === "add" && (
-                <label className="field">
+                <label className="field min-w-0">
                   <span>Unidade</span>
                   <select
                     value={formUnitId}
@@ -551,7 +671,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   </select>
                 </label>
               )}
-              <label className="field">
+              <label className="field min-w-0">
                 <span>Data planejada</span>
                 <input
                   type="date"
@@ -559,7 +679,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   onChange={(e) => setFormDate(e.target.value)}
                 />
               </label>
-              <label className="field">
+              <label className="field min-w-0">
                 <span>Período</span>
                 <select
                   value={formPeriod}
@@ -570,7 +690,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 </select>
               </label>
               {sheet.kind !== "move-group" && (
-                <label className="field">
+                <label className="field min-w-0">
                   <span>Observação (opcional)</span>
                   <textarea
                     value={formNotes}
@@ -580,9 +700,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   />
                 </label>
               )}
-              <div className="group-actions">
+              <div className="flex flex-wrap gap-2 mt-3 mb-1">
                 <button
-                  className="btn primary"
+                  className="btn btn-primary min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]"
                   type="button"
                   disabled={busy || !formDate}
                   onClick={() => {
@@ -634,7 +754,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 </button>
                 {sheet.kind === "edit" && (
                   <button
-                    className="btn danger-ghost"
+                    className="btn btn-danger-ghost min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -648,7 +768,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                     Excluir
                   </button>
                 )}
-                <button className="btn" type="button" onClick={() => setSheet(null)}>
+                <button className="btn min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_100%]" type="button" onClick={() => setSheet(null)}>
                   Cancelar
                 </button>
               </div>

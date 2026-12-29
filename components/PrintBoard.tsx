@@ -33,12 +33,14 @@ export function PrintBoard({
   units,
   today,
   title,
+  responsible,
   sede,
   clientLabel,
 }: {
   units: Unit[];
   today: Date;
   title: string;
+  responsible?: string;
   sede: PrintSede;
   clientLabel: (unit: Unit) => string;
 }) {
@@ -93,7 +95,8 @@ export function PrintBoard({
       <header className="pb-head">
         <h1>{title}</h1>
         <p>
-          Mês: ____/____&nbsp;&nbsp; Responsável: ______________________&nbsp;&nbsp; ★{" "}
+          Mês: ____/____&nbsp;&nbsp; {responsible ?? "Responsável: ______________________"}
+          &nbsp;&nbsp; ★{" "}
           {sede.label}: {sede.address}&nbsp;&nbsp;·&nbsp;&nbsp;Gerado em{" "}
           {formatDate(today.toISOString().slice(0, 10))} ({monthLabel})
         </p>

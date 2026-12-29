@@ -7,8 +7,17 @@ Atualizado em 2026-12-29. Ver também `docs/HANDOFF.md`.
 - **Next.js 16** (App Router, TypeScript, React 19) — uma única
   aplicação: interface + API routes no mesmo processo.
 - **PostgreSQL** via driver `pg` (sem ORM; SQL direto e parametrizado).
-- Sem dependências de UI: CSS próprio em `app/globals.css` (variáveis de
-  identidade no `:root`), ícones em SVG inline.
+- **Tailwind CSS v4** (`@tailwindcss/postcss`, config em
+  `postcss.config.mjs`): classes utilitárias no JSX; o tema em
+  `app/globals.css` (`@theme inline`) aponta para as variáveis de
+  identidade no `:root` (grafite, vermelho/laranja de alarme), então
+  trocar as variáveis recolore o sistema. Primitivas compartilhadas
+  (`.btn`, `.badge`, `.field`, `.card`, `.segmented`) ficam em
+  `@layer components` com `@apply`. As folhas de impressão
+  (quadro A3 e planejamento A4, `body[data-print]`) seguem em CSS
+  comum dedicado no mesmo arquivo. Ícones em SVG inline. Visual leve; calendário da agenda com prévia
+  das unidades do dia; unidades pesadas (`heavy`) pesam mais na
+  carga da agenda automática.
 - Node ≥ 20.
 
 Produção atual roda na Vercel com Supabase, mas nada no código é
@@ -21,7 +30,7 @@ outra nuvem).
 app/
   page.tsx            tela principal (painel, lista, abas)
   layout.tsx          metadata, título, theme-color
-  globals.css         estilos + folhas de impressão (@media print)
+  globals.css         tema Tailwind + primitivas + folhas de impressão
   icon.svg            favicon (marca de chama)
   apple-icon.png      ícone tela inicial iOS
   api/                endpoints (ver docs/API.md)

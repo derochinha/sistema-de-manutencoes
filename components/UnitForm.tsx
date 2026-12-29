@@ -95,11 +95,11 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
   return (
     <form onSubmit={submit}>
       {error && (
-        <div className="alert error" role="alert">
+        <div className="alert alert-error" role="alert">
           {error}
         </div>
       )}
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Nome da unidade/cliente *</span>
           <input value={values.name} onChange={(e) => set("name", e.target.value)} required />
@@ -115,7 +115,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           </select>
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Endereço *</span>
           <input value={values.address} onChange={(e) => set("address", e.target.value)} required />
@@ -125,7 +125,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           <input value={values.city} onChange={(e) => set("city", e.target.value)} required />
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Grupo de rota *</span>
           <input
@@ -149,7 +149,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           />
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Frequência</span>
           <select
@@ -188,7 +188,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           </select>
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Tempo de atendimento (min)</span>
           <input
@@ -208,7 +208,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           />
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Razão social</span>
           <input value={values.legalName} onChange={(e) => set("legalName", e.target.value)} />
@@ -218,7 +218,7 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           <input value={values.cnpj} onChange={(e) => set("cnpj", e.target.value)} />
         </label>
       </div>
-      <div className="field-row">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
           <span>Contato (nome)</span>
           <input value={values.contactName} onChange={(e) => set("contactName", e.target.value)} />
@@ -236,17 +236,17 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
           onChange={(e) => set("notes", e.target.value)}
         />
       </label>
-      <label className="field" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <label className="field flex items-center gap-2">
         <input
           type="checkbox"
           checked={values.active}
           onChange={(e) => set("active", e.target.checked)}
-          style={{ width: "auto" }}
+          className="w-auto"
         />
-        <span style={{ margin: 0 }}>Unidade ativa (aparece nas rotas)</span>
+        <span className="m-0">Unidade ativa (aparece nas rotas)</span>
       </label>
-      <div className="actions-row">
-        <button className="btn primary" type="submit" disabled={busy}>
+      <div className="mt-3.5 flex flex-wrap gap-2 max-[640px]:[&>*]:flex-[1_1_calc(50%-4px)]">
+        <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? "Salvando…" : submitLabel}
         </button>
         <button className="btn" type="button" onClick={onCancel} disabled={busy}>

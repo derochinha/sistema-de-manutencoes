@@ -150,7 +150,7 @@ export default function HomePage() {
 
   if (!status) {
     return (
-      <main className="center-screen">
+      <main className="min-h-dvh grid place-items-center px-4 py-5 max-[640px]:px-3 max-[640px]:py-4">
         <p>Carregando…</p>
       </main>
     );
@@ -165,18 +165,16 @@ export default function HomePage() {
   }
   if (!state) {
     return (
-      <main className="center-screen">
-        <div className="center-card">
-          <h1 className="brand-title">
-          <BrandMark /> Sistema de Manutenções
-        </h1>
+      <main className="min-h-dvh grid place-items-center px-4 py-5 max-[640px]:px-3 max-[640px]:py-4">
+        <div className="w-full max-w-[420px] bg-surface border border-line border-t-4 border-t-alarm rounded-card shadow-card px-6 py-7 max-[640px]:px-[18px] max-[640px]:py-[22px]">
+          <h1 className="m-0 mb-1.5 text-[1.4rem] max-[640px]:text-[clamp(1.15rem,5.5vw,1.4rem)] text-brand flex items-center gap-2.5">Sistema de Manutenções</h1>
           {loadError ? (
             <>
-              <div className="alert error" role="alert">
+              <div className="alert alert-error" role="alert">
                 {loadError}
               </div>
               <button
-                className="btn primary"
+                className="btn btn-primary"
                 type="button"
                 onClick={() => loadState().catch(() => undefined)}
               >
@@ -184,7 +182,7 @@ export default function HomePage() {
               </button>
             </>
           ) : (
-            <p>Carregando as manutenções…</p>
+            <p className="text-muted m-0 mb-[18px]">Carregando as manutenções…</p>
           )}
         </div>
       </main>
@@ -211,35 +209,37 @@ export default function HomePage() {
   }
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <h1>Sistema de Manutenções</h1>
-        <span className="spacer" />
-        <span className="who">{user.name}</span>
+    <main className="shell max-w-[1180px] mx-auto px-[clamp(12px,3vw,28px)] pb-16">
+      <header className="sticky top-0 z-20 bg-brand border-b-[3px] border-alarm text-white -mx-[clamp(12px,3vw,28px)] mb-5 px-[clamp(12px,3vw,28px)] py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <h1 className="text-[clamp(1rem,2.6vw,1.2rem)] m-0 font-bold tracking-[0.01em] min-w-0 [overflow-wrap:anywhere] inline-flex items-center gap-2.5">
+          <BrandMark /> Sistema de Manutenções · Jumper Elétrica
+        </h1>
+        <span className="flex-1" />
+        <span className="text-[0.9rem] opacity-90 max-w-[40vw] overflow-hidden text-ellipsis whitespace-nowrap max-[400px]:hidden">{user.name}</span>
         {user.isAdmin && (
-          <button className="btn ghost-light small" type="button" onClick={() => setShowUsers(true)}>
+          <button className="btn btn-ghost-light btn-small" type="button" onClick={() => setShowUsers(true)}>
             Usuários
           </button>
         )}
-        <button className="btn ghost-light small" type="button" onClick={logout}>
+        <button className="btn btn-ghost-light btn-small" type="button" onClick={logout}>
           Sair
         </button>
-        <span className="subtitle">
-          Gestão de manutenções · Rede A e Rede B · {MONTHS[today.getMonth()]} de {year} ·
-          sede na Rua Exemplo, 100 · a execução é registrada no Produttivo; aqui é
-          planejamento e controle
+        <span className="text-[0.85rem] opacity-85 w-full -mt-1.5">
+          Gestão de manutenções · Rede A e outros clientes · {MONTHS[today.getMonth()]} de{" "}
+          {year} · sede na Rua Exemplo, 100 · a execução é registrada no Produttivo;
+          aqui é planejamento e controle
         </span>
       </header>
 
-      <section className="stats" aria-label="Painel do mês">
-        <div className="month-hero">
-          <div className="hero-number">
+      <section className="grid gap-2.5 mb-4 bg-brand border-b-[3px] border-alarm rounded-card shadow-card p-[18px] [grid-template-columns:repeat(auto-fit,minmax(140px,1fr))] max-[721px]:grid-cols-2 max-[400px]:grid-cols-[repeat(2,minmax(0,1fr))] min-[721px]:max-[1024px]:grid-cols-3 max-[640px]:p-3 max-[640px]:gap-2" aria-label="Painel do mês">
+        <div className="col-span-full text-[#f2f5f8]">
+          <div className="text-[clamp(2rem,8vw,2.6rem)] font-extrabold leading-none tabular-nums">
             {visitedCount}
-            <span className="hero-total">/{units.length}</span>
+            <span className="text-[1.4rem] text-[#9fb0c0] font-bold">/{units.length}</span>
           </div>
-          <div className="hero-label">manutenções feitas no mês</div>
+          <div className="text-[#c8d2dc] font-semibold mt-1 mb-2.5">manutenções feitas no mês</div>
           <div
-            className="month-progress"
+            className="h-2.5 rounded-full bg-white/16 overflow-hidden"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={units.length}
@@ -247,35 +247,36 @@ export default function HomePage() {
             aria-label="Progresso do mês"
           >
             <div
+              className="h-full rounded-full bg-[linear-gradient(90deg,var(--alarm-2),var(--ok))] transition-[width] duration-300"
               style={{
                 width: `${units.length ? Math.round((visitedCount / units.length) * 100) : 0}%`,
               }}
             />
           </div>
         </div>
-        <div className="stat">
-          <div className="number">{units.length}</div>
-          <div className="label">manutenções</div>
+        <div className="bg-white/6 border border-white/10 rounded-xl px-3.5 py-3 min-w-0 max-[400px]:p-2.5">
+          <div className="text-[clamp(1.3rem,5vw,1.7rem)] font-extrabold leading-[1.1] tabular-nums text-[#f2f5f8]">{units.length}</div>
+          <div className="text-[#b9c6d2] text-[0.86rem] font-semibold [overflow-wrap:anywhere]">manutenções</div>
         </div>
-        <div className="stat">
-          <div className="number">{visitedCount}</div>
-          <div className="label">visitadas neste mês</div>
+        <div className="bg-white/6 border border-white/10 rounded-xl px-3.5 py-3 min-w-0 max-[400px]:p-2.5">
+          <div className="text-[clamp(1.3rem,5vw,1.7rem)] font-extrabold leading-[1.1] tabular-nums text-[#f2f5f8]">{visitedCount}</div>
+          <div className="text-[#b9c6d2] text-[0.86rem] font-semibold [overflow-wrap:anywhere]">visitadas neste mês</div>
         </div>
-        <div className={`stat${dueCount > 0 ? " attention" : ""}`}>
-          <div className="number">{dueCount}</div>
-          <div className="label">faltam (vencidas ou vencem neste mês)</div>
+        <div className="bg-white/6 border border-white/10 rounded-xl px-3.5 py-3 min-w-0 max-[400px]:p-2.5">
+          <div className={`text-[clamp(1.3rem,5vw,1.7rem)] font-extrabold leading-[1.1] tabular-nums ${dueCount > 0 ? "text-[#ffb4ab]" : "text-[#f2f5f8]"}`}>{dueCount}</div>
+          <div className="text-[#b9c6d2] text-[0.86rem] font-semibold [overflow-wrap:anywhere]">faltam (vencidas ou vencem neste mês)</div>
         </div>
-        <div className={`stat${pendencyCount > 0 ? " attention" : ""}`}>
-          <div className="number">{pendencyCount}</div>
-          <div className="label">com pendência aberta</div>
+        <div className="bg-white/6 border border-white/10 rounded-xl px-3.5 py-3 min-w-0 max-[400px]:p-2.5">
+          <div className={`text-[clamp(1.3rem,5vw,1.7rem)] font-extrabold leading-[1.1] tabular-nums ${pendencyCount > 0 ? "text-[#ffb4ab]" : "text-[#f2f5f8]"}`}>{pendencyCount}</div>
+          <div className="text-[#b9c6d2] text-[0.86rem] font-semibold [overflow-wrap:anywhere]">com pendência aberta</div>
         </div>
-        <div className={`stat${rtPendingCount > 0 ? " attention" : ""}`}>
-          <div className="number">{rtPendingCount}</div>
-          <div className="label">relatórios do RT pendentes</div>
+        <div className="bg-white/6 border border-white/10 rounded-xl px-3.5 py-3 min-w-0 max-[400px]:p-2.5">
+          <div className={`text-[clamp(1.3rem,5vw,1.7rem)] font-extrabold leading-[1.1] tabular-nums ${rtPendingCount > 0 ? "text-[#ffb4ab]" : "text-[#f2f5f8]"}`}>{rtPendingCount}</div>
+          <div className="text-[#b9c6d2] text-[0.86rem] font-semibold [overflow-wrap:anywhere]">relatórios do RT pendentes</div>
         </div>
       </section>
 
-      <div className="segmented view-tabs" role="tablist" aria-label="Área do sistema">
+      <div className="segmented mb-4" role="tablist" aria-label="Área do sistema">
         <button
           type="button"
           role="tab"
@@ -310,8 +311,8 @@ export default function HomePage() {
         />
       ) : (
         <>
-      <div className="toolbar">
-        <div className="segmented" role="tablist" aria-label="Filtrar por cliente">
+      <div className="flex flex-wrap gap-2.5 items-center mb-4">
+        <div className="segmented max-[640px]:flex-[1_1_100%] max-[640px]:[&>button]:flex-1 max-[640px]:[&>button]:px-1.5" role="tablist" aria-label="Filtrar por cliente">
           {(
             [
               ["todos", "Todos"],
@@ -331,8 +332,9 @@ export default function HomePage() {
             </button>
           ))}
         </div>
-        <label className="search">
+        <label className="flex-[1_1_220px] max-[640px]:flex-[1_1_100%] max-[640px]:order-2">
           <input
+            className="w-full border border-line rounded-full px-4 py-[11px] bg-white text-base min-h-[46px] focus:outline-2 focus:outline-offset-1 focus:outline-brand-2"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -341,7 +343,7 @@ export default function HomePage() {
           />
         </label>
         <a
-          className="btn whatsapp"
+          className="btn btn-whatsapp max-[640px]:flex-[1_1_calc(50%-5px)] max-[400px]:flex-[1_1_100%]"
           href={whatsappShareUrl(allRoutesWhatsappMessage(groups, today))}
           target="_blank"
           rel="noreferrer"
@@ -352,59 +354,59 @@ export default function HomePage() {
         >
           Enviar todas as rotas no WhatsApp
         </a>
-        <button className="btn" type="button" onClick={() => triggerPrint("board")}>
+        <button className="btn max-[640px]:flex-[1_1_calc(50%-5px)] max-[400px]:flex-[1_1_100%]" type="button" onClick={() => triggerPrint("board")}>
           Imprimir mapa/quadro
         </button>
         {user.isAdmin && (
           <>
-            <a className="btn" href="/api/export" download>
+            <a className="btn max-[640px]:flex-[1_1_calc(50%-5px)] max-[400px]:flex-[1_1_100%]" href="/api/export" download>
               Exportar dados (JSON)
             </a>
-            <a className="btn" href="/api/export?format=csv" download>
+            <a className="btn max-[640px]:flex-[1_1_calc(50%-5px)] max-[400px]:flex-[1_1_100%]" href="/api/export?format=csv" download>
               Exportar unidades (CSV)
             </a>
           </>
         )}
-        <button className="btn primary" type="button" onClick={() => setAdding(true)}>
+        <button className="btn btn-primary max-[640px]:flex-[1_1_calc(50%-5px)] max-[400px]:flex-[1_1_100%]" type="button" onClick={() => setAdding(true)}>
           Nova unidade/cliente
         </button>
       </div>
 
       {groups.length === 0 ? (
-        <div className="card empty">
+        <div className="card text-muted text-center px-3 py-7">
           Nenhuma unidade encontrada com esse filtro/busca.
         </div>
       ) : (
-        <div className="routes-grid">
+        <div className="grid grid-cols-1 gap-x-4 items-start min-[1024px]:grid-cols-2">
         {groups.map(({ group, units: groupUnits }) => {
           const routeUrl = groupRouteUrl(group, groupUnits);
           const note = groupUnits[0]?.routeNote;
           return (
             <section className="card" key={group} aria-label={`Rota ${group}`}>
-              <div className="group-head">
-                <h2>{group}</h2>
-                <span className="badge neutral">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-1.5">
+                <h2 className="m-0 text-[1.12rem] text-brand pl-2.5 border-l-4 border-alarm leading-[1.25] [overflow-wrap:anywhere] min-w-0">{group}</h2>
+                <span className="badge badge-neutral">
                   {groupUnits[0].client === "rede-a" ? "Rede A" : "Rede B"}
                 </span>
-                {note && <span className="note">{note}</span>}
+                {note && <span className="text-muted text-[0.88rem]">{note}</span>}
               </div>
-              <div className="group-actions">
-                <a className="btn primary small" href={routeUrl} target="_blank" rel="noreferrer">
+              <div className="flex flex-wrap gap-2 mt-2.5 mb-3.5">
+                <a className="btn btn-primary btn-small max-[640px]:flex-[1_1_auto]" href={routeUrl} target="_blank" rel="noreferrer">
                   Rota completa
                 </a>
                 <a
-                  className="btn whatsapp small"
+                  className="btn btn-whatsapp btn-small max-[640px]:flex-[1_1_auto]"
                   href={whatsappShareUrl(groupWhatsappMessage(group, groupUnits, today))}
                   target="_blank"
                   rel="noreferrer"
                 >
                   WhatsApp
                 </a>
-                <button className="btn small" type="button" onClick={() => copyLink(routeUrl)}>
+                <button className="btn btn-small max-[640px]:flex-[1_1_auto]" type="button" onClick={() => copyLink(routeUrl)}>
                   Copiar link
                 </button>
               </div>
-              <ul className="unit-list">
+              <ul className="list-none m-0 p-0 grid gap-2.5">
                 {groupUnits.map((unit) => {
                   const last = lastVisitDate(unit);
                   const due = nextDueDate(unit);
@@ -412,32 +414,37 @@ export default function HomePage() {
                   const visited = visitedInMonth(unit, year, month);
                   const overdue = due !== null && due < today.toISOString().slice(0, 10);
                   return (
-                    <li className="unit-item" key={unit.id}>
-                      <div className="main">
-                        <div className="name">{unit.name}</div>
-                        <div className="address">{fullAddress(unit)}</div>
-                        <div className="meta">
+                    <li className="border border-line rounded-xl px-3.5 py-3 flex flex-wrap gap-x-3.5 gap-y-2 items-center bg-unit-bg max-[640px]:p-3" key={unit.id}>
+                      <div className="flex-[1_1_260px] min-w-0 max-[640px]:flex-[1_1_100%]">
+                        <div className="text-[1.02rem] font-bold [overflow-wrap:anywhere]">{unit.name}</div>
+                        <div className="text-muted text-[0.9rem] [overflow-wrap:anywhere]">{fullAddress(unit)}</div>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5 items-center">
                           {visited ? (
-                            <span className="badge ok">✓ visitada neste mês</span>
+                            <span className="badge badge-ok">✓ visitada neste mês</span>
                           ) : !last ? (
-                            <span className="badge warn">○ sem visita</span>
+                            <span className="badge badge-warn">○ sem visita</span>
                           ) : overdue ? (
-                            <span className="badge danger">▲ vencida</span>
+                            <span className="badge badge-danger">▲ vencida</span>
                           ) : (
-                            <span className="badge neutral">● em dia</span>
+                            <span className="badge badge-neutral">● em dia</span>
                           )}
                           {open > 0 && (
-                            <span className="badge danger">
+                            <span className="badge badge-danger">
                               ⚠ {open} pendência{open > 1 ? "s" : ""}
                             </span>
                           )}
                           {unit.serviceType && (
-                            <span className="badge neutral">{unit.serviceType}</span>
+                            <span className="badge badge-neutral">{unit.serviceType}</span>
+                          )}
+                          {unit.heavy && (
+                            <span className="badge badge-warn">
+                              muitos dispositivos
+                            </span>
                           )}
                           {unit.bestTime && (
-                            <span className="badge neutral">{unit.bestTime}</span>
+                            <span className="badge badge-neutral">{unit.bestTime}</span>
                           )}
-                          <span className="due">
+                          <span className="text-[0.86rem] text-muted">
                             {last ? `última: ${formatDate(last)}` : "última: —"}
                             {due ? ` · vence: ${formatDate(due)}` : ""}
                             {unit.frequencyMonths > 1
@@ -447,7 +454,7 @@ export default function HomePage() {
                         </div>
                       </div>
                       <a
-                        className="btn small"
+                        className="btn btn-small max-[640px]:flex-[1_1_calc(50%-7px)]"
                         href={unitRouteUrl(unit)}
                         target="_blank"
                         rel="noreferrer"
@@ -456,7 +463,7 @@ export default function HomePage() {
                         ➤ Rota
                       </a>
                       <button
-                        className="btn small"
+                        className="btn btn-small max-[640px]:flex-[1_1_calc(50%-7px)]"
                         type="button"
                         onClick={() => setSelectedId(unit.id)}
                       >
@@ -485,11 +492,11 @@ export default function HomePage() {
       )}
 
       {adding && (
-        <div className="overlay" role="dialog" aria-modal="true" aria-label="Nova unidade">
-          <div className="sheet">
-            <div className="sheet-head">
-              <h2>Nova unidade/cliente</h2>
-              <button className="btn small" type="button" onClick={() => setAdding(false)}>
+        <div className="fixed inset-0 z-40 grid items-end justify-items-center bg-[rgba(24,26,30,0.58)] min-[720px]:place-items-center min-[720px]:p-6" role="dialog" aria-modal="true" aria-label="Nova unidade">
+          <div className="max-h-[92dvh] w-full max-w-[680px] overflow-y-auto rounded-t-[18px] bg-surface p-5 max-[640px]:px-3.5 max-[640px]:pt-4 max-[640px]:pb-[calc(16px+env(safe-area-inset-bottom))] min-[720px]:rounded-[18px]">
+            <div className="mb-1.5 flex items-start gap-3">
+              <h2 className="m-0 min-w-0 flex-1 text-[1.25rem] font-bold text-brand [overflow-wrap:anywhere]">Nova unidade/cliente</h2>
+              <button className="btn btn-small" type="button" onClick={() => setAdding(false)}>
                 Fechar
               </button>
             </div>
@@ -515,13 +522,14 @@ export default function HomePage() {
       <PrintBoard
         units={units}
         today={today}
-        title="Manutenções Rede A + Rede B — Mapa de rotas e controle de visitas"
+        title="Jumper Elétrica — Mapa de rotas e controle de visitas"
+        responsible="Líder de Operações Técnicas: Misael Rocha"
         sede={{ label: "Sede", address: SEDE, lat: SEDE_COORDS.lat, lng: SEDE_COORDS.lng }}
         clientLabel={(unit) => (unit.client === "rede-a" ? "Rede A" : "Rede B")}
       />
 
       {toast && (
-        <div className="toast" role="status">
+        <div className="fixed left-1/2 bottom-[22px] -translate-x-1/2 bg-brand border-b-[3px] border-alarm text-white rounded-full px-5 py-[11px] font-semibold z-[60] shadow-card max-w-[calc(100vw-32px)] text-center" role="status">
           {toast}
         </div>
       )}

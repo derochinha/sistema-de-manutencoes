@@ -27,6 +27,11 @@
  *   maior (ex.: trimestral) só entram se nunca foram visitadas ou se o
  *   vencimento cair até o fim do mês planejado.
  * - Unidade já visitada no mês planejado não é reagendada.
+ * - Unidades pesadas (muitos dispositivos — marcadas com `heavy` no cadastro): visita mais demorada,
+ *   então contam carga estimada maior (120 min quando o tempo real
+ *   não está preenchido), o mês ganha um dia de rota extra para
+ *   espalhar, e a atribuição penaliza empilhar unidade pesada com
+ *   outra pesada ou com muitas unidades no mesmo dia. 
  */
 
 import type { PoolClient } from "pg";
@@ -43,6 +48,8 @@ export interface PlanUnit {
   serviceType: string | null;
   bestTime: string | null;
   routeNote: string | null;
+  /** Unidade pesada: muitos dispositivos, visita mais demorada. */
+  heavy?: boolean;
   /** Última visita registrada (AAAA-MM-DD) ou null. */
   lastVisitDate: string | null;
   /** Já tem visita registrada no mês planejado. */
@@ -84,6 +91,8 @@ export interface PlanResult {
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
+/** Estimativa para unidade pesada (muitos dispositivos). */
+export const HEAVY_SERVICE_MINUTES = 120;
 /** Estimativa quando há os dois sistemas (alarme + casa de bombas). */
 export const BOTH_SYSTEMS_SERVICE_MINUTES = 60;
 
@@ -96,8 +105,10 @@ export const BOTH_SYSTEMS_SERVICE_MINUTES = 60;
 export function estimatedServiceMinutes(unit: {
   serviceMinutes: number | null;
   serviceType: string | null;
+  heavy?: boolean;
 }): number {
   if (unit.serviceMinutes !== null) return unit.serviceMinutes;
+  if (unit.heavy) return HEAVY_SERVICE_MINUTES;
   const type = (unit.serviceType ?? "").toLowerCase();
   const both = type.includes("alarme") && type.includes("bomba");
   return both ? BOTH_SYSTEMS_SERVICE_MINUTES : DEFAULT_SERVICE_MINUTES;
@@ -314,9 +325,12 @@ export function planMonth(
   if (Math.ceil(groups.length / groupsPerDayCap) > days.length) {
     groupsPerDayCap = Math.ceil(groups.length / days.length);
   }
+  // Com unidade pesada no mês, um dia de rota extra para espalhar a
+  // carga (dia da pesada fica mais leve), se a quinzena comportar.
+  const hasHeavy = groups.some((g) => g.units.some((u) => u.heavy));
   const routeDaysNeeded = Math.min(
     days.length,
-    Math.ceil(groups.length / groupsPerDayCap),
+    Math.ceil(groups.length / groupsPerDayCap) + (hasHeavy ? 1 : 0),
   );
   const chosenDays: string[] = [];
   {
@@ -369,6 +383,7 @@ export function planMonth(
   );
   const dayMinutes = new Map<string, number>();
   const dayUnits = new Map<string, number>();
+  const dayHeavy = new Map<string, number>();
   for (const [key, value] of occupancy) {
     const date = key.slice(0, 10);
     dayMinutes.set(date, (dayMinutes.get(date) ?? 0) + value.minutes);
@@ -410,8 +425,17 @@ export function planMonth(
         else tier = 3;
         // Dentro do nível: período preferido, dia com menos carga e
         // menos unidades, e dia mais cedo — nessa ordem de peso.
+        const groupHeavy = group.units.filter((u) => u.heavy).length;
+        const heavyPenalty =
+          groupHeavy > 0 && (dayHeavy.get(date) ?? 0) > 0
+            ? 400_000
+            : (groupHeavy > 0 || (dayHeavy.get(date) ?? 0) > 0) &&
+                (dayUnits.get(date) ?? 0) + group.units.length > 6
+              ? 200_000
+              : 0;
         const score =
           tier * 10_000_000 +
+          heavyPenalty +
           (period === preferred ? 0 : 100_000) +
           ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
           ((dayUnits.get(date) ?? 0) + group.units.length) * 100 +
@@ -438,6 +462,11 @@ export function planMonth(
     dayUnits.set(
       chosen.date,
       (dayUnits.get(chosen.date) ?? 0) + group.units.length,
+    );
+    dayHeavy.set(
+      chosen.date,
+      (dayHeavy.get(chosen.date) ?? 0) +
+        group.units.filter((u) => u.heavy).length,
     );
   }
 
@@ -509,7 +538,7 @@ async function loadPlanUnits(
   const { rows } = await client.query(
     `SELECT un.id, un.name, un.route_group, un.sort_order,
             un.frequency_months, un.service_minutes, un.service_type, un.best_time,
-            un.route_note,
+            un.route_note, un.heavy,
             (SELECT MAX(v.visit_date) FROM visits v
               WHERE v.unit_id = un.id) AS last_visit,
             EXISTS (
@@ -534,6 +563,7 @@ async function loadPlanUnits(
     serviceType: (row.service_type as string | null) ?? null,
     bestTime: (row.best_time as string | null) ?? null,
     routeNote: (row.route_note as string | null) ?? null,
+    heavy: Boolean(row.heavy),
     lastVisitDate: row.last_visit ? toDateOnly(row.last_visit) : null,
     visitedInMonth: Boolean(row.visited_in_month),
   }));
@@ -566,9 +596,10 @@ export async function generatePlanInTx(
     service_minutes: number | null;
     service_type: string | null;
     route_note: string | null;
+    heavy: boolean | null;
   }>(
     `SELECT a.unit_id, a.planned_date, a.period,
-            un.route_group, un.service_minutes, un.service_type, un.route_note
+            un.route_group, un.service_minutes, un.service_type, un.route_note, un.heavy
        FROM agenda_items a
        JOIN units un ON un.id = a.unit_id
       WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
@@ -589,6 +620,7 @@ export async function generatePlanInTx(
       serviceMinutes:
         row.service_minutes === null ? null : Number(row.service_minutes),
       serviceType: row.service_type,
+      heavy: Boolean(row.heavy),
     });
     const groupKey = `${key}:${row.route_group}`;
     if (!seenManualGroup.has(groupKey)) {

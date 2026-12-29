@@ -43,8 +43,13 @@ Postgres — ver `docs/ARQUITETURA.md`.
 - Quadro de rotas imprimível (mapa esquemático + checklist) e folha de
   planejamento mensal imprimível.
 - Exportação de dados (JSON completo / CSV de unidades) para integração.
-- Interface responsiva (celular ao desktop), identidade provisória
-  grafite + vermelho de alarme (combate a incêndio, contida), favicon.
+- Interface responsiva (celular ao desktop) em **Tailwind CSS v4**
+  (utilitárias no JSX; tema apontando para as variáveis de identidade
+  em `app/globals.css`; folhas de impressão em CSS comum dedicado; visual leve, calendário
+  da agenda com prévia das unidades do dia; unidades pesadas
+  (`heavy`) pesam mais na carga da agenda automática),
+  identidade provisória grafite + vermelho de alarme (combate a
+  incêndio, contida), favicon.
 - Esta cópia é pública: **nunca** colocar dados reais de clientes nela.
 
 ## Funcionalidades

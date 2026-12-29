@@ -5,6 +5,17 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Unidades pesadas + calendário com prévia**: unidades com muitos
+  dispositivos marcadas no cadastro (`heavy`); a agenda automática
+  conta carga maior para elas (120 min estimados), ganha um dia de
+  rota extra e evita empilhá-las. Calendário da agenda mostra prévia
+  das unidades do dia (chips com status, "+N" no celular) e a
+  interface ficou mais leve.
+- **Migração para Tailwind CSS v4**: interface convertida de CSS
+  próprio para classes utilitárias, mantendo o visual idêntico; cores
+  viraram tokens de tema apontando para as variáveis de identidade;
+  folhas de impressão seguem em CSS comum dedicado.
+
 - **Portabilidade**: documentação viva em `docs/` (HANDOFF, ARQUITETURA,
   MODELO-DE-DADOS, API + openapi.yaml), exportação de dados
   (`GET /api/export` JSON/CSV, admin, sem senhas/hashes) com botões na

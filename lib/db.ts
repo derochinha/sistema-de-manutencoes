@@ -1,5 +1,5 @@
 import { Pool, type PoolClient } from "pg";
-import { SEED_UNITS, SERVICE_TYPES } from "./seed";
+import { HEAVY_UNITS, SEED_UNITS, SERVICE_TYPES } from "./seed";
 import { generatePlanInTx } from "./agenda";
 
 /**
@@ -128,6 +128,7 @@ ALTER TABLE visits ADD COLUMN IF NOT EXISTS rt_report_sent_at TIMESTAMPTZ;
 
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+ALTER TABLE units ADD COLUMN IF NOT EXISTS heavy BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS agenda_items (
   id SERIAL PRIMARY KEY,
@@ -192,8 +193,8 @@ export function ensureDb(): Promise<void> {
               `INSERT INTO units
                  (name, client, legal_name, cnpj, address, city, route_group,
                   route_note, frequency_months, service_type, contact_name,
-                  contact_phone, notes, sort_order, lat, lng)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+                  contact_phone, notes, sort_order, lat, lng, heavy)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
               [
                 unit.name,
                 unit.client,
@@ -211,6 +212,7 @@ export function ensureDb(): Promise<void> {
                 index,
                 unit.lat,
                 unit.lng,
+                unit.heavy,
               ],
             );
           }
@@ -241,6 +243,26 @@ export function ensureDb(): Promise<void> {
           }
           await client.query(
             "INSERT INTO app_meta (key, value) VALUES ('service_types_exemplo_v1', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        const heavySeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'heavy_units_2026_12_29'",
+        );
+        if (!heavySeeded.rows.length) {
+          for (const name of HEAVY_UNITS) {
+            await client.query("UPDATE units SET heavy = TRUE WHERE name = $1", [name]);
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('heavy_units_2026_12_29', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        const seededV3 = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v3'",
+        );
+        if (!seededV3.rows.length) {
+          await generatePlanInTx(client, 2027, 1, null, "2026-12-29");
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v3', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
         // Planejamento de janeiro/2027, uma única vez por versão:

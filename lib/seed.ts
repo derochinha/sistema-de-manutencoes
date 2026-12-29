@@ -16,6 +16,7 @@ export interface SeedUnit {
   notes: string | null;
   lat: number | null;
   lng: number | null;
+  heavy: boolean;
 }
 
 /**
@@ -48,10 +49,14 @@ function exemplo(
     notes: null,
     lat: COORDS[name]?.[0] ?? null,
     lng: COORDS[name]?.[1] ?? null,
+    heavy: HEAVY_UNITS.includes(name),
   };
 }
 
 const BH = "Belo Horizonte/MG";
+
+/** Unidades pesadas fictícias de exemplo (muitos dispositivos). */
+export const HEAVY_UNITS = ["Unidade Pampulha", "Shopping Modelo", "Unidade Centro"];
 
 /** Tipos de serviço fictícios de exemplo. */
 export const SERVICE_TYPES: Record<string, string> = {

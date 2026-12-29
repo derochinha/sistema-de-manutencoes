@@ -39,7 +39,7 @@ empresa. Especificação formal dos principais endpoints em
 | POST | `/api/units` | sessão | cria unidade/cliente |
 | PATCH | `/api/units/{id}` | sessão | edita cadastro (campos parciais) |
 
-Campos da unidade: `name, client (pardini|jumper), legalName, cnpj,
+Campos da unidade: `name, client (rede-a|rede-b), legalName, cnpj,
 address, city, routeGroup, routeNote, frequencyMonths, serviceType,
 serviceMinutes, bestTime, contactName, contactPhone, notes, active,
 sortOrder, lat, lng`.

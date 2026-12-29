@@ -12,7 +12,7 @@ export function BrandMark({ size = 26 }: { size?: number }) {
       fill="none"
       aria-hidden="true"
       focusable="false"
-      className="brand-mark"
+      className="flex-none"
     >
       <path
         d="M12 2.5c.6 3.2-.7 5-2.2 6.7C8.4 10.8 7 12.4 7 14.6A5.1 5.1 0 0 0 12.1 19.7a5.1 5.1 0 0 0 5-5.2c0-1.7-.8-3-1.7-4.3-.3 1-.9 1.8-1.8 2.3.4-3.3-.3-7-1.6-10Z"
