@@ -37,6 +37,7 @@ app/
 components/
   Agenda.tsx          agenda mensal (calendário, lista, edição)
   PrintBoard.tsx      folha imprimível mapa + checklist
+  UnitsMap.tsx        mapa interativo Leaflet + OpenStreetMap
   PrintPlan.tsx       folha imprimível do planejamento mensal
   print.ts            escolhe qual folha imprime (body[data-print])
   UnitDetail.tsx      detalhe da unidade (visitas, pendências, RT)
@@ -51,6 +52,7 @@ lib/
   state.ts            leitura das unidades com visitas/pendências
   agenda.ts           regras e geração do planejamento automático
   calendar.ts         exportação Google Agenda (.ics + link por rota)
+  map.ts              cores/status do mapa e imagem p/ impressão (tiles OSM)
   schedule.ts         horário comercial/CLT e horários estimados
   agenda-db.ts        leitura da agenda e capacidade
   agenda-input.ts     validação de entrada da agenda
@@ -74,8 +76,14 @@ docs/                 esta documentação
 - Status (visitada no mês, atrasada, próximo vencimento) são **derivados**
   na leitura a partir de visitas/agenda — nunca gravados em duplicidade.
 - Impressões são geradas no navegador a partir dos dados já carregados
-  (CSS `@media print`, páginas nomeadas A3/A4). Mapa do quadro é SVG
-  projetando lat/lng, sem tiles externos.
+  (CSS `@media print`, páginas nomeadas A3/A4).
+- **Mapa**: Leaflet + tiles OpenStreetMap (gratuito, sem chave;
+  Google embutido exigiria chave com faturamento). Na tela,
+  marcadores por agrupamento/status; no quadro impresso, imagem
+  gerada dos tiles OSM em canvas (`lib/map.ts`), com esquemático
+  SVG como fallback sem internet. Layout da folha em float com
+  dimensões explícitas — o flex anterior colapsava o mapa na
+  prévia de impressão do Chrome.
 
 ## Autenticação
 

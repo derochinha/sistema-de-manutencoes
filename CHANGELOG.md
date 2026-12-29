@@ -5,6 +5,19 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Mapa real (Leaflet + OpenStreetMap) e correção do print do
+  mapa**: o mapa não aparecia na impressão do quadro (flex com
+  checklist mais alta que a página + SVG sem dimensões intrínsecas
+  fazia o Chrome colapsar a coluna do mapa). Correção: float,
+  dimensões explícitas e checklist compacta. Mapa interativo na
+  área Unidades e rotas (marcadores por agrupamento/status, sede,
+  filtro/busca refletidos) e quadro impresso com mapa com ruas
+  gerado dos tiles OSM em canvas, com fallback esquemático.
+  Leaflet/OSM é gratuito e sem chave; rotas abrem no Google Maps.
+- **Pacote de continuidade**: novo `docs/COMECE-AQUI.md` com ordem
+  de leitura, carimbo de versão, regras vigentes, pendências e
+  prompt pronto para o próximo agente/humano.
+
 - **Interface no padrão JP Gestão de Negócios**: redesenho visual
   para se comportar como o sistema interno da Jumper (referência:
   print enviado por Misael em 2026-12-29). Sidebar escura fixa no

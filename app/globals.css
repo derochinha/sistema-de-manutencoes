@@ -222,6 +222,89 @@
   }
 }
 
+/* ---------- Mapa interativo (Leaflet + OpenStreetMap) ----------
+   Os panes do Leaflet usam z-index alto por padrão e passariam por
+   cima da sidebar/topbar/modais; aqui ficam contidos no cartão. */
+.units-map .leaflet-pane {
+  z-index: 1;
+}
+
+.units-map .leaflet-top,
+.units-map .leaflet-bottom {
+  z-index: 2;
+}
+
+.unit-map-marker {
+  background: transparent;
+  border: 0;
+}
+
+.unit-map-pin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 5px rgba(16, 24, 32, 0.45);
+  color: #fff;
+  font: 700 15px/1 system-ui, Arial, sans-serif;
+}
+
+.unit-map-pin small {
+  font-size: 10px;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.unit-map-pin-sede {
+  width: 34px;
+  height: 34px;
+  background: #11161c;
+  color: #ffd600;
+  font-size: 17px;
+}
+
+.unit-map-popup {
+  font: 400 14px/1.45 system-ui, Arial, sans-serif;
+  color: #17202a;
+  min-width: 200px;
+}
+
+.unit-map-popup strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+
+.unit-map-popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.unit-map-popup-actions button,
+.unit-map-popup-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #dde3e8;
+  background: #fff;
+  color: #17202a;
+  font: 600 13.5px system-ui, Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.unit-map-popup-actions button {
+  background: #c8102e;
+  border-color: #c8102e;
+  color: #fff;
+}
+
 /* ---------- Folhas imprimíveis (quadro e planejamento) ----------
    Dois prints coexistem: body[data-print="board"] imprime o quadro
    mapa/checklist; body[data-print="plan"] imprime o planejamento
@@ -488,31 +571,43 @@
   }
 
   .pb-head h1 {
-    font-size: 22pt;
-    margin: 0 0 4px;
+    font-size: 20pt;
+    margin: 0 0 3px;
   }
 
   .pb-head p {
-    font-size: 11.5pt;
+    font-size: 10.5pt;
     color: #444;
-    margin: 0 0 10px;
+    margin: 0 0 8px;
   }
 
+  /* Layout em float (não flex): o flex com a checklist mais alta que
+     a página fazia o Chrome colapsar/clipar a coluna do mapa na
+     prévia de impressão — o mapa sumia. Float + dimensões explícitas
+     da imagem/SVG mantêm o mapa visível na tela de impressão e no
+     papel. */
   .pb-body {
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
+    display: block;
   }
 
   .pb-map {
-    flex: 0 0 44%;
+    float: left;
+    width: 43%;
+    margin: 0 16px 8px 0;
     border: 1.5px solid #888;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
+  .pb-map img,
   .pb-map svg {
     display: block;
     width: 100%;
     height: auto;
+  }
+
+  .pb-map svg {
+    aspect-ratio: 780 / 1040;
   }
 
   .pb-map-note {
@@ -522,19 +617,19 @@
   }
 
   .pb-checklist {
-    flex: 1 1 auto;
+    overflow: hidden;
   }
 
   .pb-group {
     break-inside: avoid;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
 
   .pb-group-head {
     color: #fff;
     font-weight: 700;
-    font-size: 11pt;
-    padding: 5px 10px;
+    font-size: 10pt;
+    padding: 3.5px 9px;
     border-radius: 6px;
     display: flex;
     justify-content: space-between;
@@ -543,60 +638,63 @@
 
   .pb-group-head .pb-note {
     font-weight: 500;
-    font-size: 9.5pt;
+    font-size: 8.5pt;
     text-align: right;
   }
 
   .pb-unit {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 6px;
+    gap: 9px;
+    padding: 2.5px 6px;
     border-bottom: 1px solid #ddd;
   }
 
   .pb-check {
     flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     border: 2.5px solid #222;
     border-radius: 4px;
     text-align: center;
-    line-height: 18px;
+    line-height: 16px;
     font-weight: 700;
-    font-size: 14pt;
+    font-size: 12.5pt;
   }
 
   .pb-unit-main {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
+    line-height: 1.25;
   }
 
   .pb-unit-main strong {
-    font-size: 11.5pt;
+    font-size: 10pt;
   }
 
   .pb-unit-main small {
-    font-size: 9.5pt;
+    font-size: 8.5pt;
     color: #666;
   }
 
   .pb-status {
-    font-size: 9.5pt;
+    font-size: 8.5pt;
     color: #444;
     white-space: nowrap;
   }
 
   .pb-date {
-    font-size: 11pt;
+    font-size: 10pt;
     color: #333;
     white-space: nowrap;
   }
 
   .pb-foot {
+    clear: both;
     margin-top: 8px;
-    font-size: 9.5pt;
+    font-size: 9pt;
     color: #666;
   }
+
 }

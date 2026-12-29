@@ -57,7 +57,7 @@ curva de aprendizado prejudicial às operações.
   - **calendário com prévia** das unidades de cada dia (status em chips).
 - **Google Agenda**: exportação do mês em **.ics** e link
   "Adicionar ao Google Agenda" por rota/dia.
-- **Impressão**: quadro de rotas com mapa esquemático (A3 paisagem) e
+- **Impressão**: quadro de rotas com mapa com ruas do OpenStreetMap (A3 paisagem) e
   folha de planejamento mensal (A4 paisagem), independentes.
 - **Exportações** JSON/CSV para integração e pacote de portabilidade
   (`npm run handoff`), com documentação pensada para outro humano ou
@@ -87,7 +87,8 @@ próprio: o schema e as migrações idempotentes vivem em `lib/db.ts`
 
 Stack: **Next.js 16** (App Router) + **React 19** + **TypeScript**,
 **Tailwind CSS v4** (tema sobre variáveis CSS de identidade; folhas de
-impressão em CSS comum dedicado), **PostgreSQL** (Supabase em produção,
+impressão em CSS comum dedicado), **Leaflet + OpenStreetMap** (mapa interativo e na impressão,
+gratuito e sem chave; rotas abrem no Google Maps), **PostgreSQL** (Supabase em produção,
 via `pg`), deploy na **Vercel**, autenticação própria (senha com
 **scrypt** + salt, cookie de sessão `httpOnly` assinado com **HMAC**).
 

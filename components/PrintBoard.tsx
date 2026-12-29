@@ -1,5 +1,6 @@
 "use client";
 
+import { groupColor } from "@/lib/map";
 import { formatDate, fullAddress, lastVisitDate, visitedInMonth } from "@/lib/routes";
 import type { Unit } from "@/lib/types";
 
@@ -10,12 +11,6 @@ export interface PrintSede {
   lng: number;
 }
 
-const GROUP_COLORS = [
-  "#d32f2f", "#7b1fa2", "#1565c0", "#2e7d32",
-  "#ef6c00", "#00838f", "#6d4c41", "#c2185b",
-  "#455a64", "#827717", "#4e342e", "#283593",
-];
-
 interface Group {
   group: string;
   units: Unit[];
@@ -24,9 +19,11 @@ interface Group {
 }
 
 /**
- * Quadro imprimível: mapa esquemático (SVG projetando lat/lng, sem tiles
- * externos) à esquerda e checklist de visitas à direita. Fica oculto na
- * tela e só aparece na impressão (ver CSS @media print em globals.css).
+ * Quadro imprimível: mapa à esquerda e checklist de visitas à direita.
+ * O mapa é a imagem com ruas gerada dos tiles do OpenStreetMap
+ * (lib/map.ts) quando ela já foi preparada; sem ela (Ctrl+P direto ou
+ * tiles indisponíveis), cai no esquemático SVG projetando lat/lng.
+ * Fica oculto na tela e só aparece na impressão (CSS @media print).
  * Unidades sem coordenadas aparecem apenas na checklist.
  */
 export function PrintBoard({
@@ -36,6 +33,7 @@ export function PrintBoard({
   responsible,
   sede,
   clientLabel,
+  mapImageUrl,
 }: {
   units: Unit[];
   today: Date;
@@ -43,6 +41,8 @@ export function PrintBoard({
   responsible?: string;
   sede: PrintSede;
   clientLabel: (unit: Unit) => string;
+  /** PNG do mapa com ruas (data URL) já gerado, ou null p/ esquemático. */
+  mapImageUrl?: string | null;
 }) {
   const map = new Map<string, Unit[]>();
   for (const unit of units) {
@@ -53,7 +53,7 @@ export function PrintBoard({
   const groups: Group[] = [...map.entries()].map(([group, groupUnits], index) => ({
     group,
     units: groupUnits,
-    color: GROUP_COLORS[index % GROUP_COLORS.length],
+    color: groupColor(index),
     index,
   }));
 
@@ -104,7 +104,17 @@ export function PrintBoard({
 
       <div className="pb-body">
         <div className="pb-map">
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mapa esquemático das rotas">
+          {mapImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mapImageUrl} alt="Mapa das rotas com ruas (OpenStreetMap)" />
+          ) : (
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            width={W}
+            height={H}
+            role="img"
+            aria-label="Mapa esquemático das rotas"
+          >
             <rect x={0} y={0} width={W} height={H} fill="#f4f6f4" />
             {groups.map((g) => {
               const pts = g.units
@@ -179,8 +189,11 @@ export function PrintBoard({
               </text>
             </g>
           </svg>
+          )}
           <p className="pb-map-note">
-            Mapa esquemático a partir das coordenadas cadastradas (sem escala de ruas).
+            {mapImageUrl
+              ? "Mapa com ruas: © OpenStreetMap contributors. Números = agrupamentos da checklist; ★ = sede."
+              : "Mapa esquemático a partir das coordenadas cadastradas (sem escala de ruas). Use o botão Imprimir mapa/quadro para gerar o mapa com ruas."}
           </p>
         </div>
 
@@ -222,6 +235,7 @@ export function PrintBoard({
       <footer className="pb-foot">
         Tempos = deslocamento médio estimado saindo e voltando para a sede, sem o tempo de
         atendimento.
+        {mapImageUrl ? " Mapa: © OpenStreetMap contributors (openstreetmap.org/copyright)." : ""}
       </footer>
     </section>
   );

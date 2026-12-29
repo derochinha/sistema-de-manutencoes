@@ -7,6 +7,8 @@ import { UnitDetail } from "@/components/UnitDetail";
 import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/UnitForm";
 import { UsersPanel } from "@/components/UsersPanel";
 import { PrintBoard } from "@/components/PrintBoard";
+import { UnitsMap } from "@/components/UnitsMap";
+import { generatePrintMapImage, groupOrder } from "@/lib/map";
 import { triggerPrint } from "@/components/print";
 import { Agenda } from "@/components/Agenda";
 import { BrandMark } from "@/components/BrandMark";
@@ -140,6 +142,9 @@ export default function HomePage() {
   const [showUsers, setShowUsers] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [printMapUrl, setPrintMapUrl] = useState<string | null>(null);
+  const [preparingPrint, setPreparingPrint] = useState(false);
+  const printMapSignature = useRef<string>("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
@@ -214,6 +219,44 @@ export default function HomePage() {
     } catch {
       notify("Não consegui copiar. Abra a rota e copie da barra de endereço.");
     }
+  }
+
+  /**
+   * Imprimir mapa/quadro: gera antes a imagem do mapa com ruas
+   * (tiles OpenStreetMap) e só então abre a impressão. Se os tiles
+   * falharem (sem internet), imprime com o mapa esquemático.
+   */
+  async function handlePrintBoard() {
+    if (preparingPrint) return;
+    const order = groupOrder(units);
+    const located = units
+      .filter((u) => u.lat !== null && u.lng !== null)
+      .map((unit) => ({ unit, groupIndex: order.get(unit.routeGroup) ?? 0 }));
+    const signature = located
+      .map(({ unit }) => `${unit.id}:${unit.lat},${unit.lng}:${unit.name}`)
+      .join("|");
+    if (printMapUrl && printMapSignature.current === signature) {
+      triggerPrint("board");
+      return;
+    }
+    setPreparingPrint(true);
+    try {
+      const url = await generatePrintMapImage(located, {
+        lat: SEDE_COORDS.lat,
+        lng: SEDE_COORDS.lng,
+        label: "Sede",
+      });
+      printMapSignature.current = signature;
+      setPrintMapUrl(url);
+      // Espera a imagem entrar no DOM antes de abrir a prévia.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
+    } catch {
+      setPrintMapUrl(null);
+      notify("Não consegui baixar o mapa com ruas; imprimindo o esquemático.");
+    } finally {
+      setPreparingPrint(false);
+    }
+    triggerPrint("board");
   }
 
   const today = useMemo(() => new Date(), []);
@@ -724,8 +767,13 @@ export default function HomePage() {
                     <button type="button" className="btn btn-primary w-full" onClick={() => goTo("agenda")}>
                       <Icon d={ICONS.calendar} size={17} /> Agenda mensal
                     </button>
-                    <button type="button" className="btn w-full" onClick={() => triggerPrint("board")}>
-                      Imprimir mapa/quadro
+                    <button
+                      type="button"
+                      className="btn w-full"
+                      onClick={handlePrintBoard}
+                      disabled={preparingPrint}
+                    >
+                      {preparingPrint ? "Preparando mapa…" : "Imprimir mapa/quadro"}
                     </button>
                   </div>
                 </section>
@@ -824,9 +872,10 @@ export default function HomePage() {
                 <button
                   className="btn max-[640px]:flex-[1_1_calc(50%-6px)]"
                   type="button"
-                  onClick={() => triggerPrint("board")}
+                  onClick={handlePrintBoard}
+                  disabled={preparingPrint}
                 >
-                  Imprimir mapa/quadro
+                  {preparingPrint ? "Preparando mapa…" : "Imprimir mapa/quadro"}
                 </button>
                 {user.isAdmin && (
                   <>
@@ -846,6 +895,15 @@ export default function HomePage() {
                   </>
                 )}
               </div>
+
+              <UnitsMap
+                units={visibleUnits}
+                groupIndex={groupOrder(units)}
+                sede={SEDE_COORDS}
+                sedeLabel={`Sede · ${SEDE}`}
+                today={today}
+                onOpen={setSelectedId}
+              />
 
               {groups.length === 0 ? (
                 <div className="card text-center text-muted">
@@ -1137,6 +1195,7 @@ export default function HomePage() {
         responsible="Líder de Operações Técnicas: Misael Rocha"
         sede={{ label: "Sede", address: SEDE, lat: SEDE_COORDS.lat, lng: SEDE_COORDS.lng }}
         clientLabel={(unit) => (unit.client === "rede-a" ? "Rede A" : "Rede B")}
+        mapImageUrl={printMapUrl}
       />
 
       {toast && (

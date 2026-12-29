@@ -124,10 +124,10 @@ writeFileSync(
     "",
     `Gerado em ${today}.`,
     "",
-    "Comece por `docs/HANDOFF.md`.",
+    "Comece por `docs/COMECE-AQUI.md` (ordem de leitura, carimbo de versão, regras e prompt pronto) e depois `docs/HANDOFF.md`.",
     includedData
       ? "Inclui `dados/snapshot.json` com o estado de gestão (sem senhas/hashes)."
-      : "Não inclui snapshot de dados (banco não acessível na geração).",
+      : "Não inclui snapshot de dados (banco não acessível na geração). Anexe o Exportar dados (JSON) baixado como admin — ver docs/COMECE-AQUI.md.",
     "Não contém segredos nem node_modules; rode `npm install` no destino.",
     "",
   ].join("\n"),

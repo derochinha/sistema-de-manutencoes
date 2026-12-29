@@ -5,12 +5,17 @@
 > Última atualização: **2026-12-29**. Mantenha este arquivo (e o
 > `CHANGELOG.md`) atualizado a cada mudança relevante — ele é a memória
 > viva do projeto fora de qualquer ferramenta específica.
+>
+> **Assumindo o projeto?** Comece por
+> [`COMECE-AQUI.md`](COMECE-AQUI.md): ordem de leitura, carimbo de
+> versão (commit `__COMMIT_PUBLICO__`, 2026-12-29), regras vigentes
+> e prompt pronto para o próximo agente.
 
 ## O que é
 
 Sistema web de **gestão** das manutenções preventivas de sistemas de alarme
-e combate a incêndio atendidas pela **Jumper Elétrica** (sede: Rua Lima
-Duarte, 284, Carlos Prates, Belo Horizonte/MG). Responsável pelo projeto:
+e combate a incêndio atendidas pela **Jumper Elétrica** (sede fictícia de
+exemplo nesta cópia pública). Responsável pelo projeto:
 **Misael Rocha, Líder de Operações Técnicas**.
 
 Esta é a **cópia pública de portfólio, com dados fictícios de exemplo**
@@ -40,7 +45,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
   toda a equipe vê os mesmos dados.
 - Agenda mensal flexível e editável, com planejamento automático.
   Janeiro/2027 já planejado na primeira semana (04–08/01).
-- Quadro de rotas imprimível (mapa esquemático + checklist) e folha de
+- Quadro de rotas imprimível (mapa com ruas (OpenStreetMap) + checklist) e folha de
   planejamento mensal imprimível.
 - Exportação de dados (JSON completo / CSV de unidades) para integração.
 - Interface responsiva (celular ao desktop) em **Tailwind CSS v4**,
