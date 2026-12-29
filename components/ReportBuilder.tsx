@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { triggerPrint } from "./print";
 import { PrintReport, type ReportDraft } from "./PrintReport";
+import { NormasField } from "./NormasField";
 import { COMPANY } from "@/lib/company";
 import {
   compareNcPriority,
@@ -347,7 +348,14 @@ export function ReportBuilder({
 
         {textField("1. Introdução", "introduction", 5)}
         {textField("2. Objetivo", "objective", 2)}
-        {textField("3. Normas de referência (uma por linha)", "norms", 3)}
+        <NormasField
+          label="3. Normas de referência (uma por linha)"
+          mode="linhas"
+          system={system}
+          rows={4}
+          value={fields.norms}
+          onChange={(norms) => setFields((c) => ({ ...c, norms }))}
+        />
         {textField("4. Procedimentos executados", "procedures", 7)}
         {textField("6. Considerações", "considerations", 4)}
         <label className="field">

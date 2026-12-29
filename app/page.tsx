@@ -12,6 +12,7 @@ import { generatePrintMapImage, groupOrder } from "@/lib/map";
 import { triggerPrint } from "@/components/print";
 import { Agenda } from "@/components/Agenda";
 import { Nonconformities } from "@/components/Nonconformities";
+import { Normas } from "@/components/Normas";
 import { daysBetween, ncAgeDays, ncIsOpen } from "@/lib/nc";
 import { BrandMark } from "@/components/BrandMark";
 import {
@@ -33,7 +34,7 @@ import {
 import type { AppState, AuthStatus, Unit, User } from "@/lib/types";
 
 type Filter = "todos" | "rede-a" | "rede-b";
-type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias";
+type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias" | "normas";
 
 const MONTHS = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -46,6 +47,7 @@ const VIEW_LABEL: Record<View, string> = {
   unidades: "Unidades e rotas",
   ncs: "Não conformidades",
   pendencias: "Pendências",
+  normas: "Normas de referência",
 };
 
 function normalize(text: string): string {
@@ -95,6 +97,7 @@ const ICONS = {
   wrench: ["M14.7 6.3a4.2 4.2 0 0 0-5.6 5L3 17.4V21h3.6l6.1-6.1a4.2 4.2 0 0 0 5-5.6l-2.9 2.9-2.4-.6-.6-2.4 2.9-2.9Z"],
   file: ["M7 3h7l4 4v14H7z", "M14 3v4h4", "M10 13h5", "M10 17h5"],
   bell: ["M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z", "M10 20a2.2 2.2 0 0 0 4 0"],
+  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5v14Z", "M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"],
 };
 
 /** Relógio da topbar no padrão JP: hora atual e data, BH-MG. */
@@ -420,6 +423,7 @@ export default function HomePage() {
       icon: ICONS.alert,
       badge: openPendencyList.length + rtPending.length || undefined,
     },
+    { view: "normas", label: "Normas", icon: ICONS.book },
   ];
 
   const indicators: {
@@ -1088,6 +1092,8 @@ export default function HomePage() {
             />
           )}
 
+          {view === "normas" && <Normas />}
+
           {view === "pendencias" && (
             <>
               <div className="mb-5">
@@ -1283,7 +1289,7 @@ export default function HomePage() {
           className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
         >
-          <ul className="m-0 grid list-none grid-cols-5 p-0">
+          <ul className="m-0 grid list-none grid-cols-6 p-0">
             {navItems.map((item) => (
               <li key={item.view}>
                 <button
@@ -1313,7 +1319,9 @@ export default function HomePage() {
                         ? "Unidades"
                         : item.view === "ncs"
                           ? "NCs"
-                          : "Pendências"}
+                          : item.view === "pendencias"
+                            ? "Pendências"
+                            : "Normas"}
                 </button>
               </li>
             ))}

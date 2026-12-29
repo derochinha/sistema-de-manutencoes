@@ -7,6 +7,7 @@ import {
   NC_STATUS_LABEL,
   NC_SYSTEM_LABEL,
 } from "@/lib/nc";
+import { NormasField } from "./NormasField";
 import type {
   NcClassification,
   NcStatus,
@@ -211,24 +212,21 @@ export function NcForm({ initial, units, lockUnit, submitLabel, onSubmit, onCanc
         <span>Impacto</span>
         <textarea rows={3} value={values.impact} onChange={(e) => set("impact", e.target.value)} />
       </label>
-      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="field">
-          <span>Normas de referência</span>
-          <input
-            value={values.norms}
-            onChange={(e) => set("norms", e.target.value)}
-            placeholder="Ex.: NBR 13714; IT 17 CBMMG"
-          />
-        </label>
-        <label className="field">
-          <span>Onde (local da correção)</span>
-          <input
-            value={values.location}
-            onChange={(e) => set("location", e.target.value)}
-            placeholder="Ex.: Painel, Casa de Bombas, Recalque"
-          />
-        </label>
-      </div>
+      <NormasField
+        label="Normas de referência"
+        mode="linha"
+        system={values.system}
+        value={values.norms}
+        onChange={(norms) => set("norms", norms)}
+      />
+      <label className="field">
+        <span>Onde (local da correção)</span>
+        <input
+          value={values.location}
+          onChange={(e) => set("location", e.target.value)}
+          placeholder="Ex.: Painel, Casa de Bombas, Recalque"
+        />
+      </label>
       <label className="field">
         <span>Recomendação / ação corretiva (como)</span>
         <textarea

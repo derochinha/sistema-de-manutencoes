@@ -84,6 +84,13 @@ Postgres — ver `docs/ARQUITETURA.md`.
   imprimir planejamento.
 - Imprimir mapa/quadro (A3 paisagem) e imprimir planejamento (A4
   paisagem) — prints independentes, ver `components/print.ts`.
+- **Normas de referência** (2026-12-29): tela Normas com o catálogo
+  CBMMG/MG (ITs 01–45, só metadados), lei/decreto, NBR/NFPA por tema,
+  mapa serviço → normas dos POPs ENG 01–06 e verificação de
+  atualidade de 29/12/2026; sugestões por sistema no campo "normas"
+  das NCs e do relatório. Base de conhecimento: `docs/NORMAS.md`
+  (regras, revogadas, divergências, rito de atualização, biblioteca
+  local de PDFs fora dos repos/zip).
 - Gestão de usuários (admin) e exportação de dados (admin).
 
 ## Regras de negócio e decisões
@@ -159,6 +166,20 @@ Postgres — ver `docs/ARQUITETURA.md`.
     possível, não implementada: assinatura automática via feed .ics
     com token secreto ou sincronização OAuth de mão dupla. Ver
     `lib/calendar.ts`.
+
+12. **Normas (CBMMG/MG)** (2026-12-29, `docs/NORMAS.md` +
+    `lib/normas.ts`): atuação em MG, sem misturar numeração de outros
+    estados; **ITs 19/20/22/36 revogadas** (19/20/22 → NBR 17505),
+    nunca como regra vigente; toda regra guarda IT, item, edição e
+    portaria; nunca valores de NBR/NFPA de memória (textos pagos só
+    referência bibliográfica); **RT confirma a aplicabilidade** antes
+    de laudo/POP/proposta. Divergências abertas: IT 13 × NBR 10898
+    (2013 × 2023), NBR 13714 (2000 × 2018, não citar edição), NBR ISO
+    7240-2 (2012 × 2021), NFPA 72 cap. 7/1999 no ENG 05, Lei
+    14.130 arquivo até 2016, Decreto 49.302/2026 a conferir no PDF.
+    Rito: conferir a página oficial do CBMMG trimestralmente e antes
+    de laudo/proposta grande, atualizando catálogo, NORMAS.md e
+    carimbo. PDFs ficam na biblioteca local, fora de repos e zip.
 
 ## Pendências conhecidas e próximos passos
 

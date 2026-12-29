@@ -91,9 +91,10 @@ export function reportDefaults(system: NcSystem): ReportDefaults {
       objective:
         "Avaliar a conformidade da unidade em relação às normas de segurança contra incêndio e instalações elétricas, identificando falhas que possam comprometer a eficiência do sistema em uma emergência.",
       norms: [
-        "NBR 5410: Instalações elétricas de baixa tensão.",
-        "NBR 13714: Sistemas de hidrantes e de mangotinhos para combate a incêndio.",
-        "Instrução Técnica nº 17 (CBMMG): Sistemas de hidrantes e de mangotinhos para combate a incêndio.",
+        "Instrução Técnica nº 17 (CBMMG), 1ª ed., Portaria 70, Emenda 21: Sistemas de hidrantes e de mangotinhos para combate a incêndio.",
+        "ABNT NBR 13714: Sistemas de hidrantes e de mangotinhos para combate a incêndio (referência — confirmar a edição aplicável; divergência registrada em docs/NORMAS.md).",
+        "ABNT NBR 5410: Instalações elétricas de baixa tensão (referência).",
+        "Referências editáveis: o responsável técnico confirma a aplicabilidade, o item e a edição antes do envio.",
       ].join("\n"),
       procedures: [
         "Conforme os protocolos registrados via software Produttivo, foram auditados os seguintes itens:",
@@ -119,9 +120,10 @@ export function reportDefaults(system: NcSystem): ReportDefaults {
     objective:
       "Avaliar a conformidade da unidade em relação às normas de segurança contra incêndio e instalações elétricas, identificando falhas que possam comprometer a detecção, o alerta e a eficiência do sistema em uma emergência.",
     norms: [
-      "NBR 5410: Instalações elétricas de baixa tensão.",
-      "ABNT NBR 17240: Sistemas de detecção e alarme de incêndio — projeto, instalação, comissionamento e manutenção (conferir aplicabilidade).",
-      "Instrução Técnica do CBMMG aplicável ao sistema de detecção e alarme de incêndio (conferir a IT vigente para a edificação).",
+      "Instrução Técnica nº 14 (CBMMG), 2ª ed., Portaria 61, Errata 22: Sistemas de detecção e alarme de incêndio.",
+      "ABNT NBR 17240: Sistemas de detecção e alarme de incêndio — projeto, instalação, comissionamento e manutenção (referência).",
+      "ABNT NBR 5410: Instalações elétricas de baixa tensão (referência).",
+      "Referências editáveis: o responsável técnico confirma a aplicabilidade, o item e a edição antes do envio.",
     ].join("\n"),
     procedures: [
       "Conforme os protocolos registrados via software Produttivo, foram auditados os seguintes itens:",

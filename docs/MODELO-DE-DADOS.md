@@ -20,7 +20,7 @@ migrações) e `lib/types.ts`.
 |---|---|---|
 | id | SERIAL PK | |
 | name | TEXT | ex.: nome da unidade/cliente |
-| client | TEXT | `pardini` ou `jumper` (= "Outros clientes" na tela) |
+| client | TEXT | `rede-a` ou `rede-b` (clientes de exemplo) |
 | legal_name, cnpj | TEXT null | razão social/CNPJ quando conhecidos |
 | address, city | TEXT | endereço da visita |
 | route_group | TEXT | agrupamento de rota (uma ida) |

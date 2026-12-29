@@ -61,7 +61,7 @@ export function ProposalGuide({
     existing?.unitId ?? initialUnitId ?? units[0]?.id ?? 0,
   );
   const [client, setClient] = useState<ClientKind>(
-    existing?.client ?? units[0]?.client ?? ("pardini" as ClientKind),
+    existing?.client ?? units[0]?.client ?? ("rede-a" as ClientKind),
   );
   const unit = units.find((u) => u.id === unitId) ?? null;
   const scopeUnitIds = useMemo(

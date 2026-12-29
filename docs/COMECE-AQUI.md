@@ -23,7 +23,11 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
 3. `docs/ARQUITETURA.md` — stack, estrutura, como rodar e deploy.
 4. `docs/MODELO-DE-DADOS.md` — tabelas e migrações idempotentes.
 5. `docs/API.md` (+ `docs/openapi.yaml`) — endpoints e exportações.
-6. `CHANGELOG.md` — histórico datado das entregas.
+6. `docs/NORMAS.md` — **base de conhecimento de normas**: catálogo
+   CBMMG/MG, regras, revogadas, citações dos POPs, mapa serviço →
+   normas, divergências, verificação de 29/12/2026 e rito de
+   atualização (PDFs fora dos repos/zip).
+7. `CHANGELOG.md` — histórico datado das entregas.
 
 ## Estado atual em resumo (2026-12-29)
 
@@ -56,6 +60,11 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
    preenchem onde está vazio.
 8. **Dados fictícios nesta cópia** — nenhum cliente, endereço ou
    documento real.
+9b. **Normas CBMMG/MG** (2026-12-29, `docs/NORMAS.md`): só ITs do
+    CBMMG (MG); ITs 19/20/22/36 revogadas, nunca como regra vigente;
+    registrar IT, item, edição e portaria; nunca valores de
+    NBR/NFPA de memória; RT confirma aplicabilidade antes de
+    laudo/POP/proposta; conferir a fonte oficial trimestralmente.
 9. **Regenerar a agenda pergunta sobre os ajustes manuais**
    (2026-12-29): havendo itens manuais no mês, o sistema confirma
    se o usuário quer manter ou descartar antes de regenerar (modal
@@ -76,8 +85,9 @@ Você vai assumir o Sistema de Manutenções (Next.js + React +
 TypeScript + Tailwind v4, Postgres, Vercel), sistema de gestão de
 manutenções preventivas de alarme e combate a incêndio. Antes de
 mexer: leia docs/COMECE-AQUI.md, docs/HANDOFF.md,
-docs/ARQUITETURA.md, docs/MODELO-DE-DADOS.md, docs/API.md e
-CHANGELOG.md; confira o carimbo de versão; e me reporte o estado
+docs/ARQUITETURA.md, docs/MODELO-DE-DADOS.md, docs/API.md,
+docs/NORMAS.md (base de conhecimento de normas) e CHANGELOG.md;
+confira o carimbo de versão; e me reporte o estado
 atual, as regras vigentes e as pendências. Regras que não se
 revertem sem aprovação: escopo de gestão (execução de campo é de
 outra ferramenta), relatórios de alarme e bombas separados, agenda

@@ -5,6 +5,25 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Catálogo de normas CBMMG/MG** (base enviada pelo Misael em
+  2026-12-29: ITs do CBMMG + Lei 14.130/2001; verificação online de
+  atualidade na fonte oficial e varredura dos POPs ENG 01–06 +
+  relatório modelo): nova tela **Normas** (busca, filtros
+  relevantes/todas/revogadas, lei/decreto, NBR/NFPA por tema, mapa
+  serviço → normas, regras e ressalvas — só metadados, sem texto ou
+  valores normativos); `lib/normas.ts` com o catálogo estruturado
+  (ITs 01–45, situação vigente/com ressalva/revogada); campo
+  "normas" das NCs e do relatório com sugestões por sistema
+  (chips/datalist, edição livre, IT já com edição/portaria e pedido
+  do item); textos padrão do relatório atualizados (bombas: IT 17
+  1ª ed./Portaria 70 + NBR 13714 sem edição por divergência + NBR
+  5410; alarme: IT 14 2ª ed./Portaria 61, Errata 22 + NBR 17240 +
+  NBR 5410, com ressalva de confirmação do RT); `docs/NORMAS.md`
+  como base de conhecimento (regras, revogadas 19/20/22/36,
+  citações dos POPs, divergências IT 13/NBR 13714/ISO 7240-2/NFPA 72
+  1999, verificação de 29/12/2026, rito trimestral, biblioteca local
+  fora dos repos/zip). PDFs de normas não vão para repos nem zip.
+
 - **Não conformidades, relatório técnico e guia de proposta
   corretiva**: nova área "Não conformidades" com rastreio completo
   (código por unidade+sistema, restritiva/não restritiva, ciclo até

@@ -67,6 +67,11 @@ curva de aprendizado prejudicial às operações.
 - **Exportações** JSON/CSV para integração e pacote de portabilidade
   (`npm run handoff`), com documentação pensada para outro humano ou
   agente de IA assumir o projeto.
+- **Normas de referência**: catálogo CBMMG/MG (ITs 01–45, só
+  metadados) com busca/filtros, lei/decreto, NBR/NFPA por tema, mapa
+  serviço → normas e verificação de atualidade; sugestões por
+  sistema no campo "normas" das NCs e do relatório
+  ([`docs/NORMAS.md`](docs/NORMAS.md)).
 - **Login próprio** (sem cadastro público; administrador cria os
   usuários) e interface responsiva do celular ao desktop no padrão visual do
   sistema interno da empresa (sidebar escura, topbar clara com busca
@@ -135,7 +140,7 @@ app/          páginas e rotas de API (App Router)
 components/   interface (agenda, detalhe, impressão, usuários…)
 lib/          regras de negócio (agenda, horário comercial, calendário,
               seed, banco/migrações, auth, exportação)
-docs/         HANDOFF (entrada), arquitetura, modelo de dados, API
+docs/         HANDOFF (entrada), arquitetura, modelo de dados, API, normas
 scripts/      pacote de handoff
 ```
 
