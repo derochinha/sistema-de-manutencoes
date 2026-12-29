@@ -118,6 +118,14 @@ CREATE TABLE IF NOT EXISTS pendencies (
   resolved_at TIMESTAMPTZ
 );
 
+-- Espelho de gestão da visita (fronteira com o Produttivo, 2026-12-29):
+-- a execução fica no Produttivo; aqui guardamos só a referência ao
+-- relatório de campo e o controle de prazo/status do relatório do RT.
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS produttivo_ref TEXT;
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS rt_report_status TEXT NOT NULL DEFAULT 'pendente';
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS rt_report_due DATE;
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS rt_report_sent_at TIMESTAMPTZ;
+
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 

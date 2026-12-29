@@ -19,7 +19,8 @@ export async function loadUnits(): Promise<Unit[]> {
         ORDER BY sort_order ASC, id ASC`,
     ),
     query(
-      `SELECT v.id, v.unit_id, v.visit_date, v.notes, v.created_at,
+      `SELECT v.id, v.unit_id, v.visit_date, v.notes, v.produttivo_ref,
+              v.rt_report_status, v.rt_report_due, v.created_at,
               u.name AS created_by_name
          FROM visits v
          LEFT JOIN users u ON u.id = v.created_by
@@ -41,6 +42,10 @@ export async function loadUnits(): Promise<Unit[]> {
       unitId: row.unit_id as number,
       visitDate: toDateOnly(row.visit_date),
       notes: (row.notes as string | null) ?? null,
+      produttivoRef: (row.produttivo_ref as string | null) ?? null,
+      rtReportStatus:
+        row.rt_report_status === "enviado" ? "enviado" : "pendente",
+      rtReportDue: row.rt_report_due ? toDateOnly(row.rt_report_due) : null,
       createdAt: toIso(row.created_at),
       createdByName: (row.created_by_name as string | null) ?? null,
     };

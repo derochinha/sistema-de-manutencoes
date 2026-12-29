@@ -31,9 +31,9 @@ function weekdayLabel(iso: string): string {
 }
 
 const STATUS_LABEL: Record<AgendaItem["status"], string> = {
-  planejada: "planejada",
-  concluida: "concluída",
-  atrasada: "atrasada",
+  planejada: "○ planejada",
+  concluida: "✓ concluída",
+  atrasada: "▲ atrasada",
 };
 const STATUS_CLASS: Record<AgendaItem["status"], string> = {
   planejada: "neutral",

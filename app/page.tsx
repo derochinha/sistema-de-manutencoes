@@ -8,6 +8,7 @@ import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/Uni
 import { UsersPanel } from "@/components/UsersPanel";
 import { PrintBoard } from "@/components/PrintBoard";
 import { Agenda } from "@/components/Agenda";
+import { BrandMark } from "@/components/BrandMark";
 import {
   allRoutesWhatsappMessage,
   formatDate,
@@ -20,6 +21,7 @@ import {
   openPendencies,
   SEDE,
   SEDE_COORDS,
+  unitRouteUrl,
   visitedInMonth,
   whatsappShareUrl,
 } from "@/lib/routes";
@@ -164,7 +166,9 @@ export default function HomePage() {
     return (
       <main className="center-screen">
         <div className="center-card">
-          <h1>Sistema de Manutenções</h1>
+          <h1 className="brand-title">
+          <BrandMark /> Sistema de Manutenções
+        </h1>
           {loadError ? (
             <>
               <div className="alert error" role="alert">
@@ -192,6 +196,11 @@ export default function HomePage() {
   const visitedCount = units.filter((unit) => visitedInMonth(unit, year, month)).length;
   const dueCount = units.filter((unit) => isDue(unit, today)).length;
   const pendencyCount = units.filter((unit) => openPendencies(unit).length > 0).length;
+  const rtPendingCount = units.reduce(
+    (total, unit) =>
+      total + unit.visits.filter((visit) => visit.rtReportStatus === "pendente").length,
+    0,
+  );
   const selected = units.find((unit) => unit.id === selectedId) ?? null;
 
   async function addUnit(values: UnitFormValues) {
@@ -215,11 +224,34 @@ export default function HomePage() {
           Sair
         </button>
         <span className="subtitle">
-          Rede A e Rede B · {MONTHS[today.getMonth()]} de {year} · sede na Rua Exemplo, 100
+          Gestão de manutenções · Rede A e Rede B · {MONTHS[today.getMonth()]} de {year} ·
+          sede na Rua Exemplo, 100 · a execução é registrada no Produttivo; aqui é
+          planejamento e controle
         </span>
       </header>
 
       <section className="stats" aria-label="Painel do mês">
+        <div className="month-hero">
+          <div className="hero-number">
+            {visitedCount}
+            <span className="hero-total">/{units.length}</span>
+          </div>
+          <div className="hero-label">manutenções feitas no mês</div>
+          <div
+            className="month-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={units.length}
+            aria-valuenow={visitedCount}
+            aria-label="Progresso do mês"
+          >
+            <div
+              style={{
+                width: `${units.length ? Math.round((visitedCount / units.length) * 100) : 0}%`,
+              }}
+            />
+          </div>
+        </div>
         <div className="stat">
           <div className="number">{units.length}</div>
           <div className="label">manutenções</div>
@@ -228,13 +260,17 @@ export default function HomePage() {
           <div className="number">{visitedCount}</div>
           <div className="label">visitadas neste mês</div>
         </div>
-        <div className="stat">
+        <div className={`stat${dueCount > 0 ? " attention" : ""}`}>
           <div className="number">{dueCount}</div>
           <div className="label">faltam (vencidas ou vencem neste mês)</div>
         </div>
-        <div className="stat">
+        <div className={`stat${pendencyCount > 0 ? " attention" : ""}`}>
           <div className="number">{pendencyCount}</div>
           <div className="label">com pendência aberta</div>
+        </div>
+        <div className={`stat${rtPendingCount > 0 ? " attention" : ""}`}>
+          <div className="number">{rtPendingCount}</div>
+          <div className="label">relatórios do RT pendentes</div>
         </div>
       </section>
 
@@ -367,17 +403,17 @@ export default function HomePage() {
                         <div className="address">{fullAddress(unit)}</div>
                         <div className="meta">
                           {visited ? (
-                            <span className="badge ok">visitada neste mês</span>
+                            <span className="badge ok">✓ visitada neste mês</span>
                           ) : !last ? (
-                            <span className="badge warn">sem visita</span>
+                            <span className="badge warn">○ sem visita</span>
                           ) : overdue ? (
-                            <span className="badge danger">vencida</span>
+                            <span className="badge danger">▲ vencida</span>
                           ) : (
-                            <span className="badge neutral">em dia</span>
+                            <span className="badge neutral">● em dia</span>
                           )}
                           {open > 0 && (
                             <span className="badge danger">
-                              {open} pendência{open > 1 ? "s" : ""}
+                              ⚠ {open} pendência{open > 1 ? "s" : ""}
                             </span>
                           )}
                           {unit.serviceType && (
@@ -395,6 +431,15 @@ export default function HomePage() {
                           </span>
                         </div>
                       </div>
+                      <a
+                        className="btn small"
+                        href={unitRouteUrl(unit)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Rota até ${unit.name} no Maps`}
+                      >
+                        ➤ Rota
+                      </a>
                       <button
                         className="btn small"
                         type="button"

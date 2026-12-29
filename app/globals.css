@@ -1,20 +1,26 @@
 :root {
-  --bg: #f4f6f5;
+  /* Identidade provisória (combate a incêndio, sem carregar): grafite
+     técnico + vermelho/laranja de alarme como destaque pontual.
+     Quando a identidade oficial da Jumper chegar, trocar só estas
+     variáveis (e o componente BrandMark) recolore o sistema inteiro. */
+  --bg: #f5f3f0;
   --surface: #ffffff;
-  --ink: #17251f;
-  --muted: #5c6b63;
-  --line: #dde5e0;
-  --brand: #0f3d3e;
-  --brand-2: #14707a;
-  --accent: #e8a33d;
-  --ok: #1c7c4d;
-  --ok-bg: #e2f2e8;
-  --warn: #9a5b00;
-  --warn-bg: #fdf0d7;
+  --ink: #1d2126;
+  --muted: #5b6068;
+  --line: #e2ddd6;
+  --brand: #23282f; /* grafite técnico: topo, títulos, botões primários */
+  --brand-2: #3a414b;
+  --alarm: #c1271b; /* vermelho de alarme: destaque pontual */
+  --alarm-2: #e86a17; /* laranja de chama: apoio */
+  --accent: var(--alarm-2);
+  --ok: #176b43;
+  --ok-bg: #e0f0e6;
+  --warn: #8a5200;
+  --warn-bg: #fbeed3;
   --danger: #b3261e;
   --danger-bg: #fbe7e5;
   --radius: 14px;
-  --shadow: 0 1px 3px rgba(15, 61, 62, 0.1), 0 8px 24px rgba(15, 61, 62, 0.06);
+  --shadow: 0 1px 3px rgba(29, 33, 38, 0.1), 0 8px 24px rgba(29, 33, 38, 0.07);
 }
 
 * {
@@ -54,7 +60,7 @@ textarea {
 /* ------------------------------------------------------------------ */
 
 .shell {
-  max-width: 1080px;
+  max-width: 920px;
   margin: 0 auto;
   padding: 0 16px 64px;
 }
@@ -64,6 +70,7 @@ textarea {
   top: 0;
   z-index: 20;
   background: var(--brand);
+  border-bottom: 3px solid var(--alarm);
   color: #fff;
   margin: 0 -16px 20px;
   padding: 14px 16px;
@@ -126,6 +133,23 @@ textarea {
   margin: 0 0 6px;
   font-size: 1.4rem;
   color: var(--brand);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.center-card {
+  border-top: 4px solid var(--alarm);
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+}
+
+.topbar .brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .center-card p {
@@ -165,13 +189,14 @@ textarea {
 }
 
 .btn.primary {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--alarm);
+  border-color: var(--alarm);
   color: #fff;
 }
 
 .btn.primary:hover {
-  background: var(--brand-2);
+  background: #a31f15;
+  border-color: #a31f15;
 }
 
 .btn.whatsapp {
@@ -286,7 +311,7 @@ textarea {
 }
 
 .alert.info {
-  background: #e7f1f3;
+  background: #f3ede6;
   color: var(--brand);
 }
 
@@ -294,11 +319,56 @@ textarea {
 /* Painel e filtros                                                    */
 /* ------------------------------------------------------------------ */
 
+/* Painel do mês escuro (base visual do space original): número-herói,
+   barra de progresso e contadores translúcidos sobre grafite. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
+  background: var(--brand);
+  border-bottom: 3px solid var(--alarm);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+
+.month-hero {
+  grid-column: 1 / -1;
+  color: #f2f5f8;
+}
+
+.month-hero .hero-number {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-hero .hero-number .hero-total {
+  font-size: 1.4rem;
+  color: #9fb0c0;
+  font-weight: 700;
+}
+
+.month-hero .hero-label {
+  color: #c8d2dc;
+  font-weight: 600;
+  margin: 4px 0 10px;
+}
+
+.month-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.month-progress > div {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--alarm-2), var(--ok));
+  transition: width 0.3s ease;
 }
 
 @media (max-width: 720px) {
@@ -308,23 +378,27 @@ textarea {
 }
 
 .stat {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px 14px;
 }
 
 .stat .number {
-  font-size: 1.9rem;
+  font-size: 1.7rem;
   font-weight: 800;
-  color: var(--brand);
+  color: #f2f5f8;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat.attention .number {
+  color: #ffb4ab;
 }
 
 .stat .label {
-  color: var(--muted);
-  font-size: 0.88rem;
+  color: #b9c6d2;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
@@ -357,6 +431,7 @@ textarea {
 .segmented button.active {
   background: var(--brand);
   color: #fff;
+  box-shadow: inset 0 -3px 0 var(--alarm);
 }
 
 .search {
@@ -390,8 +465,11 @@ textarea {
 
 .group-head h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   color: var(--brand);
+  padding-left: 10px;
+  border-left: 4px solid var(--alarm);
+  line-height: 1.25;
 }
 
 .group-head .note {
@@ -422,7 +500,11 @@ textarea {
   flex-wrap: wrap;
   gap: 8px 14px;
   align-items: center;
-  background: #fbfcfb;
+  background: #fdfcfa;
+}
+
+.unit-item .name {
+  font-size: 1.02rem;
 }
 
 .unit-item .main {
@@ -465,7 +547,7 @@ textarea {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 30, 30, 0.55);
+  background: rgba(24, 26, 30, 0.58);
   z-index: 40;
   display: grid;
   place-items: end center;
@@ -569,6 +651,7 @@ textarea {
   bottom: 22px;
   transform: translateX(-50%);
   background: var(--brand);
+  border-bottom: 3px solid var(--alarm);
   color: #fff;
   border-radius: 999px;
   padding: 11px 20px;
@@ -818,7 +901,7 @@ textarea {
 }
 
 .cal-cell .cal-count {
-  background: var(--brand-2);
+  background: var(--brand);
   color: #fff;
   border-radius: 999px;
   min-width: 22px;
@@ -829,7 +912,7 @@ textarea {
 }
 
 .cal-cell.today {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--alarm);
   outline-offset: -2px;
 }
 
@@ -839,8 +922,8 @@ textarea {
 }
 
 .cal-cell.selected .cal-count {
-  background: var(--accent);
-  color: #17251f;
+  background: var(--alarm);
+  color: #fff;
 }
 
 .cal-cell.late .cal-count {

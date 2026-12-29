@@ -8,12 +8,21 @@ export interface User {
   createdAt: string;
 }
 
+export type RtReportStatus = "pendente" | "enviado";
+
 export interface Visit {
   id: number;
   unitId: number;
   /** Data da visita no formato AAAA-MM-DD. */
   visitDate: string;
+  /** Nota curta de gestão. A execução em si fica no Produttivo. */
   notes: string | null;
+  /** Referência ou link do relatório de campo no Produttivo. */
+  produttivoRef: string | null;
+  /** Controle de gestão do relatório do responsável técnico (RT). */
+  rtReportStatus: RtReportStatus;
+  /** Prazo do relatório do RT no formato AAAA-MM-DD, ou null. */
+  rtReportDue: string | null;
   createdAt: string;
   createdByName: string | null;
 }

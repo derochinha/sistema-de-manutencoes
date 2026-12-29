@@ -22,8 +22,14 @@ a melhor rota para atender cada grupo de unidades.
 - **Painel do mês**: quantas manutenções existem, quantas já foram visitadas
   no mês e quantas pendências estão abertas.
 - **Unidades agrupadas por rota**, com filtro por cliente e busca.
-- **Registro de visita** com data, observação e pendência opcional;
-  histórico completo por unidade.
+- **Confirmação de visita como espelho de gestão**: este sistema é
+  **gestão** (planejamento, agenda, rotas, vencimentos, pendências e
+  prazos); a **execução** — checklist de campo, fotos, assinaturas e
+  relatório de campo — fica no **Produttivo**, ferramenta oficial da
+  empresa. Aqui a visita guarda só data, referência/link do relatório do
+  Produttivo, controle de status/prazo do relatório do responsável
+  técnico (RT) e pendência opcional, sem redigitar o que foi executado.
+  O painel do mês mostra quantos relatórios do RT estão pendentes.
 - **Pendências** que podem ser abertas, resolvidas e reabertas.
 - **Próximo vencimento** calculado a partir da última visita e da
   periodicidade (mensal, trimestral etc.).
@@ -44,7 +50,13 @@ a melhor rota para atender cada grupo de unidades.
   ("Casa de Bombas + Central de Alarme", "Apenas Central de Alarme" ou
   "Apenas Casa de Bombas"). Edição livre de
   data, período e observação — item editado vira manual e não é sobrescrito
-  ao regenerar; registrar a visita marca o item como concluído.
+  ao regenerar; confirmar a visita marca o item como concluído.
+- **Interface** intuitiva e mobile-first, com identidade que remete a
+  combate a incêndio sem carregar: grafite técnico, vermelho/laranja de
+  alarme como destaque pontual, marca de chama discreta e estados
+  (visitada/pendente/atrasada/pendência) com símbolo além da cor. As cores
+  vivem em variáveis CSS, prontas para trocar pela identidade oficial da
+  empresa quando ela chegar.
 - **Login por e-mail e senha**, sem cadastro público: o primeiro acesso cria
   o administrador, que cadastra o restante da equipe. Todo mundo vê e grava
   nos mesmos dados, de qualquer dispositivo.

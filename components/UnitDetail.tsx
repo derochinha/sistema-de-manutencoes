@@ -29,11 +29,24 @@ function todayIso(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** Sugestão de prazo do relatório do RT: visita + 30 dias (ajustável). */
+function rtDueSuggestion(visitDateIso: string): string {
+  const base = new Date(`${visitDateIso}T12:00:00`);
+  if (Number.isNaN(base.getTime())) return "";
+  base.setDate(base.getDate() + 30);
+  const month = String(base.getMonth() + 1).padStart(2, "0");
+  const day = String(base.getDate()).padStart(2, "0");
+  return `${base.getFullYear()}-${month}-${day}`;
+}
+
 export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
   const [editing, setEditing] = useState(false);
   const [visitDate, setVisitDate] = useState(todayIso());
   const [visitNotes, setVisitNotes] = useState("");
+  const [produttivoRef, setProduttivoRef] = useState("");
+  const [rtReportDue, setRtReportDue] = useState(() => rtDueSuggestion(todayIso()));
   const [visitPendency, setVisitPendency] = useState("");
+  const [refDrafts, setRefDrafts] = useState<Record<number, string>>({});
   const [newPendency, setNewPendency] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +68,7 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
     }
   }
 
-  async function registerVisit(event: FormEvent) {
+  async function confirmVisit(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
       await api("/api/visits", {
@@ -64,12 +77,15 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
           unitId: unit.id,
           visitDate,
           notes: visitNotes || null,
+          produttivoRef: produttivoRef || null,
+          rtReportDue: rtReportDue || null,
           pendency: visitPendency || null,
         },
       });
       setVisitNotes("");
+      setProduttivoRef("");
       setVisitPendency("");
-    }, `Visita registrada em ${unit.name}.`);
+    }, `Visita confirmada em ${unit.name}.`);
   }
 
   async function saveUnit(values: UnitFormValues) {
@@ -158,16 +174,43 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
           </>
         )}
 
-        <h3>Registrar visita</h3>
-        <form onSubmit={registerVisit}>
+        <h3>Confirmar visita (espelho do Produttivo)</h3>
+        <p className="small" style={{ marginTop: -6 }}>
+          A execução — checklist, fotos, assinaturas e relatório de campo — é
+          registrada no <strong>Produttivo</strong>. Aqui fica só a confirmação
+          de gestão: data, referência do relatório e controle de prazo, sem
+          redigitar o que foi executado.
+        </p>
+        <form onSubmit={confirmVisit}>
           <div className="field-row">
             <label className="field">
               <span>Data da visita</span>
               <input
                 type="date"
                 value={visitDate}
-                onChange={(e) => setVisitDate(e.target.value)}
+                onChange={(e) => {
+                  setVisitDate(e.target.value);
+                  setRtReportDue(rtDueSuggestion(e.target.value));
+                }}
                 required
+              />
+            </label>
+            <label className="field">
+              <span>Referência/link do relatório no Produttivo</span>
+              <input
+                value={produttivoRef}
+                onChange={(e) => setProduttivoRef(e.target.value)}
+                placeholder="Ex.: OS 12345 ou link do relatório"
+              />
+            </label>
+          </div>
+          <div className="field-row">
+            <label className="field">
+              <span>Prazo do relatório do RT (ajustável)</span>
+              <input
+                type="date"
+                value={rtReportDue}
+                onChange={(e) => setRtReportDue(e.target.value)}
               />
             </label>
             <label className="field">
@@ -180,16 +223,17 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
             </label>
           </div>
           <label className="field">
-            <span>Observação</span>
+            <span>Nota de gestão (curta, opcional)</span>
             <textarea
               rows={2}
+              maxLength={500}
               value={visitNotes}
               onChange={(e) => setVisitNotes(e.target.value)}
-              placeholder="O que foi feito, quem acompanhou…"
+              placeholder="Só contexto de gestão — o que foi executado fica no Produttivo"
             />
           </label>
           <button className="btn primary" type="submit" disabled={busy}>
-            {busy ? "Salvando…" : "Registrar visita"}
+            {busy ? "Salvando…" : "Confirmar visita"}
           </button>
         </form>
 
@@ -266,10 +310,10 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
           </button>
         </form>
 
-        <h3>Histórico de visitas</h3>
+        <h3>Histórico de visitas confirmadas</h3>
         {unit.visits.length === 0 ? (
           <p className="empty" style={{ padding: "8px 0" }}>
-            Nenhuma visita registrada ainda.
+            Nenhuma visita confirmada ainda.
           </p>
         ) : (
           <ul className="history">
@@ -277,11 +321,97 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
               <li key={visit.id}>
                 <div className="grow">
                   <strong>{formatDate(visit.visitDate)}</strong>
+                  {visit.produttivoRef ? (
+                    <div className="small">
+                      Produttivo:{" "}
+                      {/^https?:\/\//.test(visit.produttivoRef) ? (
+                        <a href={visit.produttivoRef} target="_blank" rel="noreferrer">
+                          abrir relatório de campo
+                        </a>
+                      ) : (
+                        visit.produttivoRef
+                      )}
+                    </div>
+                  ) : (
+                    <div className="small">sem referência do Produttivo</div>
+                  )}
+                  <div className="small">
+                    Relatório do RT:{" "}
+                    <strong>
+                      {visit.rtReportStatus === "enviado" ? "enviado" : "pendente"}
+                    </strong>
+                    {visit.rtReportDue
+                      ? ` · prazo ${formatDate(visit.rtReportDue)}`
+                      : ""}
+                  </div>
                   {visit.notes ? <div>{visit.notes}</div> : null}
                   {visit.createdByName && (
-                    <div className="small">registrada por {visit.createdByName}</div>
+                    <div className="small">confirmada por {visit.createdByName}</div>
+                  )}
+                  {!visit.produttivoRef && (
+                    <div className="field-row" style={{ marginTop: 6 }}>
+                      <input
+                        value={refDrafts[visit.id] ?? ""}
+                        onChange={(e) =>
+                          setRefDrafts((drafts) => ({
+                            ...drafts,
+                            [visit.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Referência/link do Produttivo"
+                        aria-label="Referência do Produttivo"
+                      />
+                      <button
+                        className="btn small"
+                        type="button"
+                        disabled={busy || !(refDrafts[visit.id] ?? "").trim()}
+                        onClick={() =>
+                          run(
+                            () =>
+                              api(`/api/visits/${visit.id}`, {
+                                method: "PATCH",
+                                body: { produttivoRef: refDrafts[visit.id] },
+                              }).then(() => undefined),
+                            "Referência do Produttivo salva.",
+                          )
+                        }
+                      >
+                        Salvar referência
+                      </button>
+                    </div>
                   )}
                 </div>
+                <span
+                  className={`badge ${visit.rtReportStatus === "enviado" ? "ok" : "warn"}`}
+                >
+                  RT {visit.rtReportStatus}
+                </span>
+                <button
+                  className="btn small"
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      () =>
+                        api(`/api/visits/${visit.id}`, {
+                          method: "PATCH",
+                          body: {
+                            rtReportStatus:
+                              visit.rtReportStatus === "enviado"
+                                ? "pendente"
+                                : "enviado",
+                          },
+                        }).then(() => undefined),
+                      visit.rtReportStatus === "enviado"
+                        ? "Relatório do RT marcado como pendente."
+                        : "Relatório do RT marcado como enviado.",
+                    )
+                  }
+                >
+                  {visit.rtReportStatus === "enviado"
+                    ? "Reabrir RT"
+                    : "RT enviado"}
+                </button>
                 <button
                   className="btn small danger-ghost"
                   type="button"

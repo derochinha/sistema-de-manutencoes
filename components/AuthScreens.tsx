@@ -2,13 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { api } from "./api";
+import { BrandMark } from "./BrandMark";
 import type { User } from "@/lib/types";
 
 export function ConfigScreen({ message }: { message: string }) {
   return (
     <main className="center-screen">
       <div className="center-card">
-        <h1>Sistema de Manutenções</h1>
+        <h1>
+          <BrandMark size={30} /> Sistema de Manutenções
+        </h1>
         <div className="alert info" role="alert">
           {message}
         </div>
@@ -60,11 +63,13 @@ export function AuthForm({ mode, onDone }: AuthFormProps) {
   return (
     <main className="center-screen">
       <form className="center-card" onSubmit={submit}>
-        <h1>Sistema de Manutenções</h1>
+        <h1>
+          <BrandMark size={30} /> Sistema de Manutenções
+        </h1>
         <p>
           {mode === "setup"
             ? "Primeiro acesso: crie o usuário administrador. Depois, só ele cria os demais usuários."
-            : "Entre com seu email e senha para ver rotas, visitas e pendências."}
+            : "Entre com seu email e senha para ver agenda, rotas, vencimentos e pendências. A execução é registrada no Produttivo; aqui é gestão."}
         </p>
         {error && (
           <div className="alert error" role="alert">
