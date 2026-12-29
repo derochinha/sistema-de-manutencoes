@@ -5,6 +5,12 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Horário comercial das visitas (CLT)**: expediente 07:00–16:24,
+  visitas só dentro de 08:00–16:24, almoço padrão 12:00–13:00
+  ajustável (`lib/schedule.ts`). Agenda e folha impressa mostram
+  início/término estimados por período e alertam término após 16:24
+  sem bloquear edição manual; o automático redistribui na quinzena
+  antes de estourar o horário.
 - **Unidades pesadas + calendário com prévia**: unidades com muitos
   dispositivos marcadas no cadastro (`heavy`); a agenda automática
   conta carga maior para elas (120 min estimados), ganha um dia de

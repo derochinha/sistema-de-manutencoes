@@ -5,6 +5,13 @@ import { api } from "./api";
 import { PrintPlan } from "./PrintPlan";
 import { triggerPrint } from "./print";
 import { formatDate } from "@/lib/routes";
+import {
+  daySchedules,
+  formatClock,
+  scheduleLabel,
+  WORK_HOURS,
+  type PeriodSchedule,
+} from "@/lib/schedule";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
 const MONTHS = [
@@ -208,15 +215,35 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       perDay.set(item.plannedDate, day);
       perPeriod.set(periodKey, period);
     }
+    // Horário comercial estimado por período (lib/schedule.ts):
+    // manhã a partir das 08:00, tarde a partir das 13:00 ou do fim
+    // da manhã, almoço 12:00–13:00 pulado, carga dividida entre os
+    // colaboradores. Estouro = término estimado depois das 16:24
+    // (pode vir de item manual — alerta, sem bloquear a edição).
+    const schedules = new Map<string, PeriodSchedule>();
+    const overflowPeriods: { date: string; schedule: PeriodSchedule }[] = [];
+    for (const day of perDay.keys()) {
+      const daySch = daySchedules(
+        perPeriod.get(`${day}:manha`)?.minutes ?? 0,
+        perPeriod.get(`${day}:tarde`)?.minutes ?? 0,
+        available,
+      );
+      for (const schedule of [daySch.manha, daySch.tarde]) {
+        if (!schedule) continue;
+        schedules.set(`${day}:${schedule.period}`, schedule);
+        if (schedule.overflows) overflowPeriods.push({ date: day, schedule });
+      }
+    }
     const overloadedPeriods = [...perPeriod.values()].filter(
-      (period) =>
-        period.routes > available || period.minutes > available * 240,
+      (period) => period.routes > available,
     ).length;
     return {
       routeDays: perDay.size,
       totalMinutes,
       perDay: [...perDay.entries()].sort(([a], [b]) => a.localeCompare(b)),
       overloadedPeriods,
+      schedules,
+      overflowPeriods,
     };
   }, [items, units, available]);
 
@@ -407,18 +434,39 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                       `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
                   )
                   .join(" · ")}
-            . Ao mudar o nº de colaboradores, gere o planejamento de novo
-            para o plano se adaptar (itens manuais são preservados).
+            . Visitas em horário comercial: expediente{" "}
+            {formatClock(WORK_HOURS.workdayStart)}–
+            {formatClock(WORK_HOURS.workdayEnd)}, atendimentos a partir das{" "}
+            {formatClock(WORK_HOURS.visitStart)}, almoço{" "}
+            {formatClock(WORK_HOURS.lunchStart)}–
+            {formatClock(WORK_HOURS.lunchEnd)}; os horários por período são
+            estimativas a partir da carga. Ao mudar o nº de colaboradores,
+            gere o planejamento de novo para o plano se adaptar (itens
+            manuais são preservados).
           </p>
           {capacity.overloadedPeriods > 0 && (
             <p className="alert alert-error" role="alert">
               Atenção: {capacity.overloadedPeriods} período
-              {capacity.overloadedPeriods > 1 ? "s estão" : " está"} acima da
-              capacidade estimada de {available} colaborador
-              {available > 1 ? "es" : ""} (rotas ou carga por período). O
-              planejamento automático compacta dentro da primeira quinzena em
-              vez de passar para a segunda — aumente o nº de colaboradores ou
-              mova itens manualmente se ficar pesado.
+              {capacity.overloadedPeriods > 1 ? "s estão" : " está"} com mais
+              rotas em paralelo do que os {available} colaborador
+              {available > 1 ? "es" : ""} disponíveis. Aumente o nº de
+              colaboradores ou mova itens manualmente se ficar pesado.
+            </p>
+          )}
+          {capacity.overflowPeriods.length > 0 && (
+            <p className="alert alert-error" role="alert">
+              ⚠ Fora do horário comercial:{" "}
+              {capacity.overflowPeriods
+                .map(
+                  ({ date, schedule }) =>
+                    `${formatDate(date)} ${schedule.period === "manha" ? "manhã" : "tarde"} termina ≈${formatClock(schedule.end)}`,
+                )
+                .join(" · ")}
+              , depois das {formatClock(WORK_HOURS.workdayEnd)} (fim do
+              expediente). O planejamento automático nunca agenda assim —
+              isto vem de item manual ou de carga acima da estimativa.
+              Mova itens de dia/período ou aumente o nº de colaboradores;
+              a edição manual continua livre para exceções combinadas.
             </p>
           )}
         </div>
@@ -432,6 +480,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
             <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 120 min para as unidades pesadas — as unidades marcadas como pesadas no cadastro —, 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
             <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o mês ganha um dia de rota extra e o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia.</li>
+            <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático redistribui para outro dia útil da quinzena antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas (carga dividida entre os colaboradores) até os tempos reais serem preenchidos.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
           </ul>
@@ -568,7 +617,31 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 {formatDate(day)} · {weekdayLabel(day)}
               </h2>
               {day === todayIso && <span className="badge badge-ok">hoje</span>}
+              {(["manha", "tarde"] as const).map((period) => {
+                const schedule = capacity.schedules.get(`${day}:${period}`);
+                if (!schedule) return null;
+                return (
+                  <span
+                    key={period}
+                    className={`badge ${schedule.overflows ? "badge-danger" : "badge-neutral"}`}
+                  >
+                    {period === "manha" ? "manhã" : "tarde"}{" "}
+                    {scheduleLabel(schedule)}
+                    {schedule.overflows ? " ⚠ após 16:24" : ""}
+                  </span>
+                );
+              })}
             </div>
+            {(["manha", "tarde"] as const).some(
+              (period) => capacity.schedules.get(`${day}:${period}`)?.overflows,
+            ) && (
+              <p className="alert alert-error" role="alert">
+                ⚠ Neste dia o término estimado passa das{" "}
+                {formatClock(WORK_HOURS.workdayEnd)} (fim do expediente).
+                Considere mover uma rota para outro dia/período — a edição
+                manual continua livre se for exceção combinada.
+              </p>
+            )}
             {groupsInDay.map((routeGroup) => {
               const groupItems = dayItems.filter((i) => i.routeGroup === routeGroup);
               return (
@@ -580,6 +653,14 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                     </span>
                     <span className="text-muted text-[0.88rem]">
                       {groupItems[0].period === "manha" ? "manhã" : "tarde"}
+                      {(() => {
+                        const schedule = capacity.schedules.get(
+                          `${day}:${groupItems[0].period}`,
+                        );
+                        return schedule
+                          ? ` · ${scheduleLabel(schedule)} (estimado)`
+                          : "";
+                      })()}
                     </span>
                     <span className="flex-1 max-[640px]:hidden" />
                     <button
@@ -634,6 +715,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         month={month}
         available={available}
         perDayLoad={new Map(capacity.perDay)}
+        schedules={capacity.schedules}
         totalMinutes={capacity.totalMinutes}
         today={today}
         title={printTitle}

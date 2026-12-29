@@ -50,6 +50,7 @@ lib/
   seed.ts             cadastros iniciais e tipos de serviço
   state.ts            leitura das unidades com visitas/pendências
   agenda.ts           regras e geração do planejamento automático
+  schedule.ts         horário comercial/CLT e horários estimados
   agenda-db.ts        leitura da agenda e capacidade
   agenda-input.ts     validação de entrada da agenda
   auth.ts             senha (scrypt), sessão (cookie HMAC)

@@ -256,6 +256,19 @@ export function ensureDb(): Promise<void> {
             "INSERT INTO app_meta (key, value) VALUES ('heavy_units_2026_12_29', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
+        // Replanejamento de janeiro/2027 com a lógica de horário
+        // comercial (v4, 2026-12-29): visitas dentro de 08:00–16:24
+        // com almoço 12:00–13:00; substitui itens automáticos e
+        // preserva manuais, uma única vez.
+        const seededV4 = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v4'",
+        );
+        if (!seededV4.rows.length) {
+          await generatePlanInTx(client, 2027, 1, null, "2026-12-29");
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v4', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
         const seededV3 = await client.query(
           "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v3'",
         );

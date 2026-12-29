@@ -94,6 +94,17 @@ Postgres — ver `docs/ARQUITETURA.md`.
    preenchido, estima pelo tipo: **60 min** (bombas+alarme) / **40 min**
    (um sistema só). São estimativas declaradas na tela até os tempos
    reais serem informados.
+5c. **Horário comercial das visitas** (2026-12-29, `lib/schedule.ts`):
+   expediente **07:00–16:24**, mas as visitas só acontecem dentro de
+   **08:00–16:24**, com **almoço padrão 12:00–13:00** (1h, CLT;
+   parâmetro ajustável em `WORK_HOURS`) sem atendimento. Manhã
+   estimada começa às 08:00; tarde às 13:00 ou quando a manhã
+   estimada terminar; carga que atravessa o almoço pula o intervalo.
+   A carga do período é dividida entre os colaboradores disponíveis
+   (estimativas até os tempos reais serem preenchidos). O automático
+   nunca termina período depois das 16:24: redistribui na quinzena e
+   avisa se um agrupamento não couber. Item manual fora do horário
+   gera alerta sem bloquear a edição.
 6. **Período** (manhã/tarde) pelo `best_time` do cadastro; sem
    preenchimento, alterna, com grupos pesados de manhã.
 7. **Periodicidade**: mensais todo mês; trimestral só entra se vencida,

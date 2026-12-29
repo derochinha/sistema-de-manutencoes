@@ -3,6 +3,12 @@
 import { BrandMark } from "./BrandMark";
 import { formatDate } from "@/lib/routes";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
+import {
+  formatClock,
+  scheduleLabel,
+  WORK_HOURS,
+  type PeriodSchedule,
+} from "@/lib/schedule";
 
 const MONTHS = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -63,6 +69,7 @@ export function PrintPlan({
   month,
   available,
   perDayLoad,
+  schedules,
   totalMinutes,
   today,
   title,
@@ -76,6 +83,8 @@ export function PrintPlan({
   month: number;
   available: number;
   perDayLoad: Map<string, { units: number; minutes: number }>;
+  /** Horário comercial estimado por "data:periodo" (lib/schedule.ts). */
+  schedules: Map<string, PeriodSchedule>;
   totalMinutes: number;
   today: Date;
   title: string;
@@ -128,7 +137,10 @@ export function PrintPlan({
         <p>
           {responsible ? `${responsible} · ` : ""}
           Sede: {sedeAddress} · Capacidade: {available} colaborador
-          {available > 1 ? "es" : ""} · Gerado em {generatedAt}
+          {available > 1 ? "es" : ""} · Visitas {formatClock(WORK_HOURS.visitStart)}–
+          {formatClock(WORK_HOURS.workdayEnd)} (almoço{" "}
+          {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)},
+          horários estimados) · Gerado em {generatedAt}
         </p>
       </header>
 
@@ -147,6 +159,20 @@ export function PrintPlan({
               <span className="pp-day-load">
                 {day.units} unidade{day.units === 1 ? "" : "s"} · carga estimada{" "}
                 {formatMinutes(day.minutes)}
+                {(["manha", "tarde"] as const).map((period) => {
+                  const schedule = schedules.get(`${day.date}:${period}`);
+                  if (!schedule) return null;
+                  return (
+                    <span key={period}>
+                      {" · "}
+                      {period === "manha" ? "manhã" : "tarde"}{" "}
+                      {scheduleLabel(schedule)}
+                      {schedule.overflows
+                        ? ` ⚠ após ${formatClock(WORK_HOURS.workdayEnd)}`
+                        : ""}
+                    </span>
+                  );
+                })}
               </span>
             </div>
             {day.slots.map((slot) => (
@@ -154,6 +180,12 @@ export function PrintPlan({
                 <div className="pp-slot-head">
                   <span className="pp-period">
                     {slot.period === "manha" ? "Manhã" : "Tarde"}
+                    {(() => {
+                      const schedule = schedules.get(
+                        `${day.date}:${slot.period}`,
+                      );
+                      return schedule ? ` ${scheduleLabel(schedule)}` : "";
+                    })()}
                   </span>
                   <strong>{slot.routeGroup}</strong>
                   <span className="pp-client">{clientLabel(slot.items[0])}</span>
@@ -205,6 +237,10 @@ export function PrintPlan({
           {items.length} unidade{items.length === 1 ? "" : "s"} · carga estimada{" "}
           {formatMinutes(totalMinutes)} (deslocamento ida/volta à sede + atendimento
           estimado por tipo de serviço, até os tempos reais serem informados).
+          Horários estimados dentro do horário comercial (visitas a partir
+          das {formatClock(WORK_HOURS.visitStart)}, término até{" "}
+          {formatClock(WORK_HOURS.workdayEnd)}, almoço{" "}
+          {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)}).
         </p>
         <p>
           A execução das manutenções (checklist, fotos, assinaturas e relatório de

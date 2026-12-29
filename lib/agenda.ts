@@ -32,9 +32,19 @@
  *   não está preenchido), o mês ganha um dia de rota extra para
  *   espalhar, e a atribuição penaliza empilhar unidade pesada com
  *   outra pesada ou com muitas unidades no mesmo dia. 
+ * - Horário comercial (2026-12-29, ver lib/schedule.ts): expediente
+ *   07:00–16:24, visitas só dentro de 08:00–16:24, almoço padrão
+ *   12:00–13:00 sem atendimento. Manhã começa às 08:00; tarde às
+ *   13:00 ou quando a manhã estimada terminar. Nenhum período
+ *   automático termina depois das 16:24: se a carga não couber nos
+ *   dias escolhidos, redistribui para outro dia útil da quinzena; se
+ *   não couber em nenhum, o agrupamento fica fora do automático e o
+ *   aviso na tela diz o porquê (edição manual continua livre, com
+ *   alerta visual quando estoura o horário).
  */
 
 import type { PoolClient } from "pg";
+import { daySchedules, PERIOD_WINDOW_MINUTES, WORK_HOURS } from "./schedule";
 
 export type AgendaPeriod = "manha" | "tarde";
 
@@ -88,6 +98,9 @@ export interface PlanResult {
   warning: string | null;
   /** Agrupamentos colocados acima da capacidade estimada. */
   overflowGroups: number;
+  /** Agrupamentos fora do automático por não caberem no horário
+   * comercial (08:00–16:24) em nenhum dia útil da quinzena. */
+  unscheduledGroups: string[];
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
@@ -114,7 +127,8 @@ export function estimatedServiceMinutes(unit: {
   return both ? BOTH_SYSTEMS_SERVICE_MINUTES : DEFAULT_SERVICE_MINUTES;
 }
 export const DEFAULT_TRAVEL_MINUTES = 45;
-export const PERIOD_CAPACITY_MINUTES = 240;
+/** Janela nominal da manhã (08:00–12:00), ver lib/schedule.ts. */
+export const PERIOD_CAPACITY_MINUTES = PERIOD_WINDOW_MINUTES.manha;
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -290,7 +304,7 @@ export function planMonth(
     .sort((a, b) => a.firstSortOrder - b.firstSortOrder);
 
   if (groups.length === 0) {
-    return { items: [], warning: null, overflowGroups: 0 };
+    return { items: [], warning: null, overflowGroups: 0, unscheduledGroups: [] };
   }
 
   // Primeira quinzena: dias úteis de 1 a 15. No mês corrente, nunca no
@@ -306,6 +320,7 @@ export function planMonth(
         "então nada foi agendado automaticamente. Adicione os itens " +
         "manualmente ou gere o planejamento do próximo mês.",
       overflowGroups: groups.length,
+      unscheduledGroups: groups.map((g) => g.routeGroup),
     };
   }
 
@@ -369,11 +384,19 @@ export function planMonth(
   }
 
   // Atribuição gulosa do grupo mais pesado para o mais leve, equilibrando
-  // unidades e carga estimada por dia/período. Níveis (tier):
-  // 0 = dentro da capacidade (rotas e minutos do período);
-  // 1 = rotas ok, minutos do período acima do estimado;
-  // 2 = compactação (mais rotas no dia, em períodos distintos);
-  // 3 = acima da capacidade — fica na quinzena, mas gera aviso.
+  // unidades e carga estimada por dia/período. Horário comercial é
+  // restrição dura do automático: o período estimado (carga dividida
+  // entre os colaboradores, manhã a partir das 08:00, tarde a partir
+  // das 13:00 ou do fim da manhã, pulando o almoço) nunca termina
+  // depois das 16:24. Para isso, os dias candidatos são TODOS os dias
+  // úteis da quinzena — os dias escolhidos para espalhar são
+  // preferidos, mas um dia extra da quinzena entra antes de estourar
+  // o horário. Níveis (tier):
+  // 0 = dentro da capacidade (rotas/dia) e do horário comercial;
+  // 1 = compactação (mais rotas no dia), ainda dentro do horário;
+  // 2 = rotas do período acima da capacidade, dentro do horário;
+  // 3 = estouraria as 16:24 em qualquer dia — fica fora do automático
+  //     e o aviso nomeia o agrupamento.
   const occupancy = new Map<string, SlotOccupancy>();
   for (const [key, value] of options.manualOccupancy ?? []) {
     occupancy.set(key, { ...value });
@@ -389,11 +412,12 @@ export function planMonth(
     dayMinutes.set(date, (dayMinutes.get(date) ?? 0) + value.minutes);
     dayUnits.set(date, (dayUnits.get(date) ?? 0) + value.units);
   }
-  const periodMinuteCap = capacity * PERIOD_CAPACITY_MINUTES;
+  const chosenDaySet = new Set(chosenDays);
   const assignment = new Map<
     string,
     { date: string; period: AgendaPeriod; tier: number }
   >();
+  const unscheduledGroups: string[] = [];
 
   for (const group of byLoad) {
     const preferred = preferredByGroup.get(group.routeGroup) as AgendaPeriod;
@@ -406,7 +430,7 @@ export function planMonth(
       score: number;
     } | null = null;
 
-    for (const date of chosenDays) {
+    for (const date of days) {
       const dayGroups = groupsPerDay.get(date) ?? 0;
       for (const period of periods) {
         const slot = occupancy.get(`${date}:${period}`) ?? {
@@ -414,16 +438,34 @@ export function planMonth(
           units: 0,
           minutes: 0,
         };
+        const other = occupancy.get(
+          `${date}:${period === "manha" ? "tarde" : "manha"}`,
+        ) ?? { routes: 0, units: 0, minutes: 0 };
+        // Horário estimado do dia com este grupo no período: manhã e
+        // tarde recalculadas juntas (a tarde pode ser empurrada pela
+        // manhã). Fora do horário se qualquer período passar das
+        // 16:24 — inclusive um período manual já estourado, caso em
+        // que o automático não empilha mais carga naquele dia.
+        const schedules = daySchedules(
+          period === "manha"
+            ? slot.minutes + group.loadMinutes
+            : other.minutes,
+          period === "tarde"
+            ? slot.minutes + group.loadMinutes
+            : other.minutes,
+          capacity,
+        );
+        const timeOk =
+          !(schedules.manha?.overflows ?? false) &&
+          !(schedules.tarde?.overflows ?? false);
         const routesOk = slot.routes < capacity;
-        const minutesOk =
-          slot.minutes + group.loadMinutes <=
-          Math.max(periodMinuteCap, group.loadMinutes);
         let tier: number;
-        if (dayGroups < groupsPerDayCap && routesOk && minutesOk) tier = 0;
-        else if (dayGroups < groupsPerDayCap && routesOk) tier = 1;
-        else if (dayGroups < capacity * 2 && routesOk) tier = 2;
-        else tier = 3;
-        // Dentro do nível: período preferido, dia com menos carga e
+        if (!timeOk) tier = 3;
+        else if (dayGroups < groupsPerDayCap && routesOk) tier = 0;
+        else if (routesOk) tier = 1;
+        else tier = 2;
+        // Dentro do nível: dia escolhido para espalhar antes de dia
+        // extra da quinzena, período preferido, dia com menos carga e
         // menos unidades, e dia mais cedo — nessa ordem de peso.
         const groupHeavy = group.units.filter((u) => u.heavy).length;
         const heavyPenalty =
@@ -435,18 +477,26 @@ export function planMonth(
               : 0;
         const score =
           tier * 10_000_000 +
+          (chosenDaySet.has(date) ? 0 : 2_000_000) +
           heavyPenalty +
           (period === preferred ? 0 : 100_000) +
           ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
           ((dayUnits.get(date) ?? 0) + group.units.length) * 100 +
-          chosenDays.indexOf(date);
+          days.indexOf(date);
         if (!best || score < best.score) {
           best = { date, period, tier, score };
         }
       }
     }
-    // chosenDays nunca é vazio aqui, então best sempre existe.
+    // days nunca é vazio aqui, então best sempre existe.
     const chosen = best as { date: string; period: AgendaPeriod; tier: number };
+    if (chosen.tier >= 3) {
+      // Não coube no horário comercial em nenhum dia útil da
+      // quinzena: não agenda fora do horário; avisa e deixa para
+      // edição manual / mais colaboradores.
+      unscheduledGroups.push(group.routeGroup);
+      continue;
+    }
     assignment.set(group.routeGroup, chosen);
     groupsPerDay.set(chosen.date, (groupsPerDay.get(chosen.date) ?? 0) + 1);
     const key = `${chosen.date}:${chosen.period}`;
@@ -470,24 +520,34 @@ export function planMonth(
     );
   }
 
-  const overflowGroups = groups.filter((group) => {
+  const compactedGroups = groups.filter((group) => {
     const slot = assignment.get(group.routeGroup);
-    return (
-      (slot !== undefined && slot.tier >= 1) ||
-      // Um agrupamento sozinho acima de um dia inteiro de capacidade
-      // também é aperto, mesmo cabendo nos dias da quinzena.
-      group.loadMinutes > capacity * PERIOD_CAPACITY_MINUTES * 2
-    );
+    return slot !== undefined && slot.tier >= 1;
   }).length;
-  const warning =
-    overflowGroups > 0
-      ? `A capacidade de ${capacity} colaborador${capacity > 1 ? "es" : ""} ` +
-        `não coube folgada na primeira quinzena: ${overflowGroups} ` +
-        `agrupamento${overflowGroups > 1 ? "s ficaram" : " ficou"} ` +
-        "compactado(s) dentro da quinzena, acima da capacidade estimada " +
-        "por dia/período. Aumente o nº de colaboradores ou mova itens " +
-        "manualmente se ficar pesado."
-      : null;
+  const overflowGroups = compactedGroups + unscheduledGroups.length;
+  const warningParts: string[] = [];
+  if (unscheduledGroups.length > 0) {
+    warningParts.push(
+      `${unscheduledGroups.join(", ")} não coube` +
+        (unscheduledGroups.length > 1 ? "ram" : "") +
+        ` no horário comercial das visitas (08:00–${Math.floor(WORK_HOURS.workdayEnd / 60)}:${String(WORK_HOURS.workdayEnd % 60).padStart(2, "0")}, ` +
+        "com almoço 12:00–13:00) em nenhum dia útil da primeira " +
+        "quinzena com a capacidade atual, então ficou fora do " +
+        "planejamento automático. Aumente o nº de colaboradores ou " +
+        "adicione manualmente.",
+    );
+  }
+  if (compactedGroups > 0) {
+    warningParts.push(
+      `A capacidade de ${capacity} colaborador${capacity > 1 ? "es" : ""} ` +
+        `não coube folgada na primeira quinzena: ${compactedGroups} ` +
+        `agrupamento${compactedGroups > 1 ? "s ficaram" : " ficou"} ` +
+        "compactado(s) dentro da quinzena e do horário comercial, " +
+        "acima da capacidade estimada por dia/período. Aumente o nº " +
+        "de colaboradores ou mova itens manualmente se ficar pesado.",
+    );
+  }
+  const warning = warningParts.length > 0 ? warningParts.join(" ") : null;
 
   const items: PlannedItem[] = [];
   for (const group of groups) {
@@ -509,7 +569,7 @@ export function planMonth(
       a.plannedDate.localeCompare(b.plannedDate) ||
       a.period.localeCompare(b.period),
   );
-  return { items, warning, overflowGroups };
+  return { items, warning, overflowGroups, unscheduledGroups };
 }
 
 /* ------------------------------------------------------------------ */
@@ -586,6 +646,7 @@ export async function generatePlanInTx(
   capacityCollaborators: number;
   warning: string | null;
   overflowGroups: number;
+  unscheduledGroups: string[];
 }> {
   const [start, end] = monthRange(year, month);
   const manual = await client.query<{
@@ -669,5 +730,6 @@ export async function generatePlanInTx(
     capacityCollaborators,
     warning: planned.warning,
     overflowGroups: planned.overflowGroups,
+    unscheduledGroups: planned.unscheduledGroups,
   };
 }
