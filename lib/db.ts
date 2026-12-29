@@ -170,7 +170,7 @@ CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
 let readyPromise: Promise<void> | null = null;
 
 /**
- * Garante tabelas criadas e os 22 cadastros iniciais inseridos.
+ * Garante tabelas criadas e os cadastros iniciais inseridos.
  * Idempotente: roda uma vez por processo; o seed só entra se a tabela
  * de unidades estiver vazia, então nunca duplica em execuções seguintes.
  * Um advisory lock evita corrida entre instâncias serverless na estreia.

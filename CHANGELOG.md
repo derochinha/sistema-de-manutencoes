@@ -5,6 +5,10 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Textos sem contagem fixa**: comentários e textos que citavam um
+  nº fixo de cadastros ficaram genéricos, para o cadastro poder
+  crescer sem a documentação ficar desatualizada.
+
 - **Primeira semana, ~4 unidades/dia + Google Agenda**: o planejamento
   automático passou a concentrar as manutenções nos primeiros 5 dias
   úteis do mês mirando cerca de 4 unidades/dia (meta de equilíbrio;
