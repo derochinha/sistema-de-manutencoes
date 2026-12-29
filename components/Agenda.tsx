@@ -383,9 +383,35 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           >
             ‹
           </button>
-          <h2 className="m-0 min-w-0 text-[1.15rem] text-brand capitalize [overflow-wrap:anywhere] max-[640px]:flex-[1_1_100%] max-[640px]:order-[-1] max-[640px]:text-center">
+          <h2 className="sr-only">
             {MONTHS[month - 1]} de {year}
           </h2>
+          <span className="flex min-w-0 items-center gap-2 max-[640px]:order-[-1] max-[640px]:flex-[1_1_100%] max-[640px]:justify-center">
+            <select
+              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-[#f7f9fb] px-3 py-2 text-base font-semibold capitalize text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+              value={month}
+              onChange={(e) => setYearMonth([year, Number(e.target.value)])}
+              aria-label="Mês da agenda"
+            >
+              {MONTHS.map((name, index) => (
+                <option key={name} value={index + 1} className="capitalize">
+                  {name.charAt(0).toUpperCase() + name.slice(1)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-[#f7f9fb] px-3 py-2 text-base font-semibold text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+              value={year}
+              onChange={(e) => setYearMonth([Number(e.target.value), month])}
+              aria-label="Ano da agenda"
+            >
+              {[year - 1, year, year + 1, year + 2].filter((y, i, arr) => arr.indexOf(y) === i).map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </span>
           <button
             className="btn btn-small min-w-[44px] min-h-[44px] max-[640px]:flex-[1_1_0]"
             type="button"
@@ -652,7 +678,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         return (
           <section className="card shadow-sm min-w-0" key={day} aria-label={`Agenda de ${formatDate(day)}`}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
-              <h2 className="m-0 text-[1.12rem] text-brand pl-2.5 border-l-4 border-alarm leading-[1.25] [overflow-wrap:anywhere] min-w-0">
+              <h2 className="m-0 min-w-0 text-[1.08rem] font-bold text-ink leading-[1.25] [overflow-wrap:anywhere]">
                 {formatDate(day)} · {weekdayLabel(day)}
               </h2>
               {day === todayIso && <span className="badge badge-ok">hoje</span>}
@@ -782,7 +808,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         <div className="fixed inset-0 bg-[rgba(24,26,30,0.58)] z-40 grid items-end justify-items-center min-[720px]:place-items-center min-[720px]:p-6" role="dialog" aria-modal="true">
           <div className="bg-surface w-full min-w-0 max-w-[680px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-[18px] shadow-sm min-[720px]:rounded-[18px] p-5 max-[640px]:px-3.5 max-[640px]:pt-4 max-[640px]:pb-[calc(16px+env(safe-area-inset-bottom))]">
             <div className="flex flex-wrap items-start gap-3 mb-3">
-              <h2 className="m-0 text-[1.25rem] text-brand flex-1 [overflow-wrap:anywhere] min-w-0">
+              <h2 className="m-0 min-w-0 flex-1 text-[1.2rem] font-bold text-ink [overflow-wrap:anywhere]">
                 {sheet.kind === "edit" && `Editar · ${sheet.item.unitName}`}
                 {sheet.kind === "add" && "Adicionar unidade à agenda"}
                 {sheet.kind === "move-group" && `Mover rota · ${sheet.routeGroup}`}

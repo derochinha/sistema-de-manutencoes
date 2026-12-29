@@ -5,6 +5,18 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Interface no padrão JP Gestão de Negócios**: redesenho visual
+  para se comportar como o sistema interno da Jumper (referência:
+  print enviado por Misael em 2026-12-29). Sidebar escura fixa no
+  desktop (marca, navegação Início/Agenda mensal/Unidades e
+  rotas/Pendências, administração para admin, usuário logado e
+  sair), topbar clara com breadcrumb, busca com Ctrl+K e relógio
+  BH-MG, fundo cinza-azulado, cartões brancos de borda fina,
+  saudação com resumo de atenção, indicadores com selo
+  Normal/Atenção, abas com sublinhado vermelho e seletores de
+  mês/ano na agenda. No celular a navegação vira barra inferior.
+  Nenhuma função mudou; folhas de impressão idênticas (chrome do
+  app fora do papel).
 - **README de apresentação**: reescrito (sanitizado, dados fictícios)
   com escopo, funcionalidades e tabela de tecnologias com
   percentuais por linhas versionadas.

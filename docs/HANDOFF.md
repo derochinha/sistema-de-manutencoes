@@ -43,13 +43,17 @@ Postgres — ver `docs/ARQUITETURA.md`.
 - Quadro de rotas imprimível (mapa esquemático + checklist) e folha de
   planejamento mensal imprimível.
 - Exportação de dados (JSON completo / CSV de unidades) para integração.
-- Interface responsiva (celular ao desktop) em **Tailwind CSS v4**
-  (utilitárias no JSX; tema apontando para as variáveis de identidade
-  em `app/globals.css`; folhas de impressão em CSS comum dedicado; visual leve, calendário
-  da agenda com prévia das unidades do dia; unidades pesadas
-  (`heavy`) pesam mais na carga da agenda automática),
-  identidade provisória grafite + vermelho de alarme (combate a
-  incêndio, contida), favicon.
+- Interface responsiva (celular ao desktop) em **Tailwind CSS v4**,
+  no **padrão visual do JP Gestão de Negócios** (sistema interno da
+  Jumper; referência enviada por Misael em 2026-12-29): sidebar
+  escura fixa no desktop com navegação (Início, Agenda mensal,
+  Unidades e rotas, Pendências; Administração só para admin) e
+  usuário logado, topbar clara com breadcrumb, busca Ctrl+K e
+  relógio BH-MG, fundo cinza-azulado, cartões brancos de borda
+  fina, indicadores com selo Normal/Atenção, vermelho Jumper como
+  cor de ação. No celular, barra de navegação inferior. Tema em
+  `app/globals.css` apontando para as variáveis de identidade;
+  folhas de impressão em CSS comum dedicado, sem o chrome do app.
 - Esta cópia é pública: **nunca** colocar dados reais de clientes nela.
 
 ## Funcionalidades

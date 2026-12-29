@@ -1,35 +1,37 @@
 @import "tailwindcss";
 
-/* Identidade provisória (combate a incêndio, sem carregar): grafite
-   técnico + vermelho/laranja de alarme como destaque pontual.
-   As cores vivem nestas variáveis; o tema do Tailwind aponta para
-   elas, então trocar as variáveis (quando a identidade oficial da
-   Jumper chegar) recolore o sistema inteiro. */
+/* Padrão visual do sistema interno da Jumper (JP Gestão de Negócios),
+   referência enviada por Misael em 2026-12-29: sidebar quase preta,
+   fundo cinza-azulado claro, cartões brancos de borda fina, vermelho
+   Jumper como cor de ação e verde/âmbar só para status. As cores
+   vivem nestas variáveis; o tema do Tailwind aponta para elas. */
 :root {
-  --bg: #f7f5f2;
+  --bg: #eef1f4;
   --surface: #ffffff;
-  --ink: #1d2126;
-  --muted: #5b6068;
-  --line: #e8e3db;
-  --brand: #23282f;
-  --brand-2: #3a414b;
-  --alarm: #c1271b;
-  --alarm-dark: #a31f15;
+  --ink: #17202a;
+  --muted: #5f6b76;
+  --line: #dde3e8;
+  --brand: #11161c;
+  --brand-2: #2b3540;
+  --sidebar: #10151b;
+  --sidebar-muted: #9aa7b4;
+  --alarm: #c8102e;
+  --alarm-dark: #a50d26;
   --alarm-2: #e86a17;
-  --ok: #176b43;
-  --ok-bg: #e0f0e6;
-  --warn: #8a5200;
-  --warn-bg: #fbeed3;
+  --ok: #0a7a42;
+  --ok-bg: #e3f2e9;
+  --warn: #9a6700;
+  --warn-bg: #fdf0d5;
   --danger: #b3261e;
   --danger-bg: #fbe7e5;
   --whatsapp: #1faa55;
   --whatsapp-dark: #178a44;
-  --segmented-bg: #e7ece9;
-  --neutral-bg: #edf1ef;
-  --info-bg: #f3ede6;
-  --unit-bg: #fdfcfa;
-  --radius: 16px;
-  --shadow: 0 1px 2px rgba(29, 33, 38, 0.05), 0 6px 18px rgba(29, 33, 38, 0.05);
+  --segmented-bg: #e6ebef;
+  --neutral-bg: #edf1f4;
+  --info-bg: #eef3f7;
+  --unit-bg: #fbfcfd;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(16, 24, 32, 0.05);
 }
 
 @theme inline {
@@ -40,6 +42,8 @@
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-alarm: var(--alarm);
   --color-alarm-dark: var(--alarm-dark);
   --color-alarm-2: var(--alarm-2);
@@ -102,7 +106,7 @@
    utilitárias do Tailwind direto no JSX. */
 @layer components {
   .btn {
-    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline transition-colors duration-150 hover:border-brand-2 disabled:cursor-wait disabled:opacity-55;
+    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(16,24,32,0.04)] transition-colors duration-150 hover:bg-[#f4f7f9] hover:border-[#c9d3dc] disabled:cursor-wait disabled:opacity-55;
   }
 
   .btn-primary {
@@ -172,19 +176,49 @@
   .field input,
   .field select,
   .field textarea {
-    @apply min-h-[46px] w-full max-w-full rounded-[10px] border border-line bg-white px-3 py-[11px] text-base text-ink focus:border-brand-2 focus:outline-2 focus:outline-offset-1 focus:outline-brand-2;
+    @apply min-h-[46px] w-full max-w-full rounded-lg border border-line bg-white px-3 py-[11px] text-base text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40;
   }
 
   .segmented {
-    @apply inline-flex max-w-full overflow-x-auto rounded-full bg-segmented-bg p-[3px] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
+    @apply inline-flex max-w-full overflow-x-auto rounded-lg bg-segmented-bg p-[3px] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
   }
 
   .segmented > button {
-    @apply min-h-[42px] flex-none cursor-pointer rounded-full border-0 bg-transparent px-4 py-2 font-bold whitespace-nowrap text-muted;
+    @apply min-h-[42px] flex-none cursor-pointer rounded-md border-0 bg-transparent px-4 py-2 font-semibold whitespace-nowrap text-muted;
   }
 
   .segmented > button.active {
-    @apply bg-brand text-white shadow-[inset_0_-3px_0_var(--alarm)];
+    @apply bg-surface text-ink shadow-[0_1px_3px_rgba(16,24,32,0.12),inset_0_-2px_0_var(--alarm)];
+  }
+  /* Abas com sublinhado vermelho na ativa (padrão JP). */
+  .tabs {
+    @apply flex max-w-full gap-1 overflow-x-auto border-b border-line [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
+  }
+
+  .tabs > button {
+    @apply min-h-[44px] flex-none cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[0.94rem] font-semibold whitespace-nowrap text-muted transition-colors hover:text-ink;
+  }
+
+  .tabs > button.active {
+    @apply border-alarm text-ink;
+  }
+
+  /* Item da sidebar escura: ativo com barra vermelha à esquerda. */
+  .nav-item {
+    @apply relative flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 py-2.5 text-left text-[0.94rem] font-medium text-sidebar-muted no-underline transition-colors hover:bg-white/5 hover:text-white;
+  }
+
+  .nav-item.active {
+    @apply bg-white/8 font-semibold text-white;
+  }
+
+  .nav-item.active::before {
+    content: "";
+    @apply absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-alarm;
+  }
+
+  .nav-item.active svg {
+    @apply text-alarm;
   }
 }
 
@@ -218,26 +252,36 @@
     background: #fff !important;
   }
 
-  .shell > *:not(.print-board):not(:has(.print-plan)) {
+  /* Chrome do app (sidebar, topbar, barra inferior, toast) nunca
+     vaza para o papel. */
+  .app-chrome {
     display: none !important;
   }
 
-  /* A agenda (que contém a folha do planejamento) só entra no print
-     do planejamento, e só a folha dela aparece. */
-  body:not([data-print="plan"]) .shell > *:has(.print-plan) {
+  /* Quadro (padrão/Ctrl+P): só a folha do quadro, filha direta da
+     shell; o conteúdo da tela fica fora. */
+  body:not([data-print="plan"]) .shell > *:not(.print-board) {
     display: none !important;
   }
 
+  /* Planejamento: a folha vive dentro da agenda, dentro do conteúdo;
+     esconde tudo que não é ancestral dela nem ela mesma. */
   body[data-print="plan"] .shell > *:not(:has(.print-plan)) {
     display: none !important;
   }
 
-  body[data-print="plan"] .shell > *:has(.print-plan) > *:not(.print-plan) {
+  body[data-print="plan"] .shell > * > *:not(:has(.print-plan)):not(.print-plan) {
     display: none !important;
   }
 
-  .shell {
+  body[data-print="plan"] .shell :has(> .print-plan) > *:not(.print-plan) {
+    display: none !important;
+  }
+
+  .shell,
+  .app-content {
     padding: 0 !important;
+    margin: 0 !important;
     max-width: none !important;
   }
 

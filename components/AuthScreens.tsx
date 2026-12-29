@@ -8,10 +8,16 @@ import type { User } from "@/lib/types";
 export function ConfigScreen({ message }: { message: string }) {
   return (
     <main className="min-h-dvh grid place-items-center px-4 py-5 max-[640px]:px-3 max-[640px]:py-4">
-      <div className="w-full max-w-[420px] bg-surface border border-line border-t-4 border-t-alarm rounded-card shadow-card px-6 py-7 max-[640px]:px-[18px] max-[640px]:py-[22px]">
-        <h1 className="m-0 mb-1.5 flex items-center gap-2.5 text-[1.4rem] font-bold text-brand max-[640px]:text-[clamp(1.15rem,5.5vw,1.4rem)]">
-          <BrandMark size={30} /> Sistema de Manutenções
-        </h1>
+      <div className="w-full max-w-[420px] bg-surface border border-line rounded-card shadow-card px-6 py-7 max-[640px]:px-[18px] max-[640px]:py-[22px]">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid h-11 w-11 flex-none place-items-center rounded-lg bg-sidebar">
+            <BrandMark size={26} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[1.05rem] leading-tight font-bold text-ink">Jumper Elétrica</span>
+            <span className="block text-[0.85rem] text-muted">Sistema de Manutenções</span>
+          </span>
+        </div>
         <div className="alert alert-info" role="alert">
           {message}
         </div>
@@ -62,10 +68,16 @@ export function AuthForm({ mode, onDone }: AuthFormProps) {
 
   return (
     <main className="min-h-dvh grid place-items-center px-4 py-5 max-[640px]:px-3 max-[640px]:py-4">
-      <form className="w-full max-w-[420px] bg-surface border border-line border-t-4 border-t-alarm rounded-card shadow-card px-6 py-7 max-[640px]:px-[18px] max-[640px]:py-[22px]" onSubmit={submit}>
-        <h1 className="m-0 mb-1.5 flex items-center gap-2.5 text-[1.4rem] font-bold text-brand max-[640px]:text-[clamp(1.15rem,5.5vw,1.4rem)]">
-          <BrandMark size={30} /> Sistema de Manutenções
-        </h1>
+      <form className="w-full max-w-[420px] bg-surface border border-line rounded-card shadow-card px-6 py-7 max-[640px]:px-[18px] max-[640px]:py-[22px]" onSubmit={submit}>
+        <div className="mb-5 flex items-center gap-3">
+          <span className="grid h-11 w-11 flex-none place-items-center rounded-lg bg-sidebar">
+            <BrandMark size={26} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[1.05rem] leading-tight font-bold text-ink">Jumper Elétrica</span>
+            <span className="block text-[0.85rem] text-muted">Sistema de Manutenções</span>
+          </span>
+        </div>
         <p className="m-0 mb-[18px] text-muted">
           {mode === "setup"
             ? "Primeiro acesso: crie o usuário administrador. Depois, só ele cria os demais usuários."

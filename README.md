@@ -63,18 +63,19 @@ curva de aprendizado prejudicial às operações.
   (`npm run handoff`), com documentação pensada para outro humano ou
   agente de IA assumir o projeto.
 - **Login próprio** (sem cadastro público; administrador cria os
-  usuários) e interface responsiva do celular ao desktop, com
-  identidade visual contida de combate a incêndio.
+  usuários) e interface responsiva do celular ao desktop no padrão visual do
+  sistema interno da empresa (sidebar escura, topbar clara com busca
+  Ctrl+K, cartões de indicadores).
 
 ## Tecnologias
 
 | Tecnologia | Uso no sistema | % |
 |---|---|---|
-| **TypeScript (TS/TSX)** | Aplicação inteira: telas, APIs, regras da agenda, banco/migrações | ████████████████ 78.2% |
-| **Markdown (docs)** | HANDOFF, arquitetura, modelo de dados, API, changelog e este README | ██ 9.1% |
-| **CSS (Tailwind v4)** | Tema/identidade, primitivas e folhas de impressão A3/A4 | █ 6.8% |
-| **JSON/YAML (config)** | package.json, tsconfig e OpenAPI da API | █ 3.7% |
-| **JavaScript** | Config do PostCSS e script do pacote de handoff | █ 1.9% |
+| **TypeScript (TS/TSX)** | Aplicação inteira: telas, APIs, regras da agenda, banco/migrações | ████████████████ 79.2% |
+| **Markdown (docs)** | HANDOFF, arquitetura, modelo de dados, API, changelog e este README | ██ 8.6% |
+| **CSS (Tailwind v4)** | Tema/identidade, primitivas e folhas de impressão A3/A4 | █ 6.7% |
+| **JSON/YAML (config)** | package.json, tsconfig e OpenAPI da API | █ 3.4% |
+| **JavaScript** | Config do PostCSS e script do pacote de handoff | █ 1.7% |
 | **Outros** | `.env.example` e `.gitignore` | █ 0.3% |
 | **SVG** | Ícone da aba (chama sobre grafite) | █ 0.1% |
 
