@@ -12,6 +12,7 @@ import {
   WORK_HOURS,
   type PeriodSchedule,
 } from "@/lib/schedule";
+import { buildCalendarEvents, googleCalendarUrl } from "@/lib/calendar";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
 const MONTHS = [
@@ -247,6 +248,23 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     };
   }, [items, units, available]);
 
+  // Links "Adicionar ao Google Agenda" por rota/período do dia.
+  const googleLinks = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const event of buildCalendarEvents(items ?? [], units, available)) {
+      map.set(
+        `${event.date}:${event.period}:${event.routeGroup}`,
+        googleCalendarUrl(event),
+      );
+    }
+    return map;
+  }, [items, units, available]);
+
+  const outsideFirstWeek = useMemo(
+    () => (items ?? []).filter((i) => Number(i.plannedDate.slice(8, 10)) > 7).length,
+    [items],
+  );
+
   const calendarCells = useMemo(() => {
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
     const offset = (firstDow + 6) % 7; // semana começa na segunda
@@ -327,8 +345,10 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   async function generate() {
     const ok = window.confirm(
       `Gerar o planejamento automático de ${MONTHS[month - 1]}/${year}?\n\n` +
-        "As manutenções são distribuídas na primeira quinzena (dias 1–15), " +
-        "em dias úteis. Os itens automáticos do mês são refeitos; itens " +
+        "As manutenções são concentradas na primeira semana do mês " +
+        "(dias 1–7), mirando cerca de 4 unidades por dia em dias úteis; " +
+        "se não couber, transborda o mínimo para os dias úteis " +
+        "seguintes. Os itens automáticos do mês são refeitos; itens " +
         "que você editou ou adicionou à mão são preservados.",
     );
     if (!ok) return;
@@ -390,6 +410,22 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={printPlan} disabled={busy || items === null}>
             🖨 Imprimir planejamento
           </button>
+          <a
+            className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]"
+            href={`/api/agenda/export?month=${monthKey(year, month)}`}
+            download
+            onClick={(e) => {
+              if (!items || items.length === 0) {
+                e.preventDefault();
+                notify(
+                  `Sem planejamento em ${MONTHS[month - 1]} de ${year} para exportar. Gere o planejamento do mês primeiro.`,
+                );
+              }
+            }}
+            title="Baixa um arquivo .ics do mês para importar no Google Agenda (Configurações → Importar)"
+          >
+            📅 Exportar para Google Agenda (.ics)
+          </a>
           {selectedDay && (
             <button className="btn btn-small min-h-[44px] min-w-0 whitespace-normal max-[640px]:flex-[1_1_calc(50%-4px)]" type="button" onClick={() => setSelectedDay(null)}>
               Ver o mês todo
@@ -434,6 +470,8 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                       `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
                   )
                   .join(" · ")}
+            {outsideFirstWeek > 0 &&
+              `. ${outsideFirstWeek} unidade${outsideFirstWeek > 1 ? "s" : ""} fora da primeira semana (transbordo mínimo ou item manual)`}
             . Visitas em horário comercial: expediente{" "}
             {formatClock(WORK_HOURS.workdayStart)}–
             {formatClock(WORK_HOURS.workdayEnd)}, atendimentos a partir das{" "}
@@ -473,16 +511,17 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         <details className="mt-1 mb-4 text-muted text-[0.9rem]">
           <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2 [overflow-wrap:anywhere]">Como o planejamento automático funciona</summary>
           <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
-            <li>Todas as manutenções ficam na <strong>primeira quinzena do mês (dias 1–15)</strong>, só em dias úteis (seg–sex) fora dos feriados nacionais. O automático nunca agenda depois do dia 15; edição manual continua livre para qualquer dia.</li>
-            <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, espalhado pelos dias úteis da quinzena.</li>
-            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo e menos dias de rota; com 1, os dias se espalham mais pela quinzena.</li>
-            <li>Se a capacidade não couber na quinzena, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de vazar para a segunda quinzena.</li>
+            <li>As manutenções são <strong>concentradas na primeira semana do mês (primeiros 5 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5), só em dias úteis (seg–sex) fora dos feriados nacionais. Nem sempre cabe tudo na primeira semana: se ela tiver poucos dias úteis ou a carga não couber, transborda o mínimo para os dias úteis imediatamente seguintes (nunca depois do dia 15) e a tela avisa quantas unidades ficaram fora e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
+            <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês.</li>
+            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo; com 1, os dias se espalham mais e pode transbordar da primeira semana.</li>
+            <li>Se a capacidade não couber, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de estourar o horário comercial.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
             <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 120 min para as unidades pesadas — as unidades marcadas como pesadas no cadastro —, 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
-            <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o mês ganha um dia de rota extra e o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia.</li>
-            <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático redistribui para outro dia útil da quinzena antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas (carga dividida entre os colaboradores) até os tempos reais serem preenchidos.</li>
+            <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia (dia de pesada mira ficar abaixo das ~4 unidades).</li>
+            <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático transborda para o dia útil seguinte antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas (carga dividida entre os colaboradores) até os tempos reais serem preenchidos.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
+            <li><strong>Google Agenda</strong>: o botão “Exportar para Google Agenda (.ics)” baixa os eventos do mês (um por rota/período, com horários estimados) para importar no Google Agenda em Configurações → Importar e exportar. É uma foto do mês: se o planejamento mudar, exporte e importe de novo. Para um dia específico, use o link “Google Agenda” ao lado de cada rota na lista abaixo.</li>
           </ul>
         </details>
 
@@ -663,8 +702,23 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                       })()}
                     </span>
                     <span className="flex-1 max-[640px]:hidden" />
+                    {googleLinks.get(
+                      `${day}:${groupItems[0].period}:${routeGroup}`,
+                    ) && (
+                      <a
+                        className="btn btn-small min-h-[44px] max-[640px]:flex-[1_1_calc(50%-4px)]"
+                        href={googleLinks.get(
+                          `${day}:${groupItems[0].period}:${routeGroup}`,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Adicionar esta rota ao Google Agenda"
+                      >
+                        📅 Google Agenda
+                      </a>
+                    )}
                     <button
-                      className="btn btn-small min-h-[44px] max-[640px]:flex-[1_1_100%]"
+                      className="btn btn-small min-h-[44px] max-[640px]:flex-[1_1_calc(50%-4px)]"
                       type="button"
                       onClick={() =>
                         openMoveGroup(routeGroup, day, groupItems[0].period)

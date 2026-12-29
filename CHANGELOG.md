@@ -5,6 +5,22 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Primeira semana, ~4 unidades/dia + Google Agenda**: o planejamento
+  automático passou a concentrar as manutenções nos primeiros 5 dias
+  úteis do mês mirando cerca de 4 unidades/dia (meta de equilíbrio;
+  alguns dias com 5), substituindo a primeira quinzena como alvo.
+  Transbordo mínimo para os dias úteis seguintes (nunca depois do
+  dia 15) quando não couber — pesadas e horário comercial continuam
+  tendo precedência — com aviso de quantas unidades ficaram fora da
+  primeira semana e por quê; edição manual livre. Janeiro/2027
+  replanejado na primeira semana (04–08/01). Exportação para o
+  Google Agenda sem OAuth: botão na agenda baixa o mês em .ics
+  (`GET /api/agenda/export?month=AAAA-MM`, com login, um evento por
+  rota/período com horários estimados e UID estável) e cada rota tem
+  link "Google Agenda" para adicionar só aquele dia; o .ics é foto
+  do mês (reimportar quando mudar) — assinatura automática/OAuth
+  fica como evolução possível.
+
 - **Horário comercial das visitas (CLT)**: expediente 07:00–16:24,
   visitas só dentro de 08:00–16:24, almoço padrão 12:00–13:00
   ajustável (`lib/schedule.ts`). Agenda e folha impressa mostram

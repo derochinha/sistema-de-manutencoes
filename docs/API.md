@@ -60,7 +60,8 @@ sortOrder, lat, lng`.
 | POST | `/api/agenda` | sessão | adiciona item manual `{unitId, plannedDate, period, notes?}` |
 | PATCH | `/api/agenda/{id}` | sessão | muda data/período/nota (vira manual) |
 | DELETE | `/api/agenda/{id}` | sessão | remove item |
-| POST | `/api/agenda/generate` | sessão | gera planejamento `{month}` (1ª quinzena; preserva manuais) |
+| POST | `/api/agenda/generate` | sessão | gera planejamento `{month}` (1ª semana, ~4 un./dia; preserva manuais) |
+| GET | `/api/agenda/export?month=AAAA-MM` | sessão | baixa a agenda do mês em `.ics` (Google Agenda/Outlook/Apple) |
 | POST | `/api/agenda/move-group` | sessão | move um agrupamento `{month, routeGroup, plannedDate, period}` |
 | PATCH | `/api/agenda/settings` | sessão | capacidade `{availableCollaborators: 1–20}` |
 

@@ -2,18 +2,25 @@
  * Planejamento mensal automático da agenda de manutenções.
  *
  * Regras (resumidas também na tela da agenda):
- * - TODAS as manutenções na PRIMEIRA QUINZENA do mês (dias 1–15), só em
- *   dias úteis (seg–sex) fora dos feriados nacionais. O automático nunca
- *   agenda depois do dia 15; edição manual continua livre para qualquer dia.
+ * - CONCENTRAR NA PRIMEIRA SEMANA do mês (primeiros 5 dias úteis —
+ *   ex.: janeiro/2027, com 01/01 feriado numa sexta, é 04–08/01),
+ *   mirando cerca de
+ *   4 unidades por dia no total (meta de equilíbrio, não teto rígido:
+ *   alguns dias terão 5). Só dias úteis (seg–sex) fora dos feriados
+ *   nacionais. Se a primeira semana tiver poucos dias úteis ou a carga
+ *   não couber nela (horário comercial é restrição dura), transborda o
+ *   mínimo necessário para os dias úteis imediatamente seguintes —
+ *   nunca depois do dia 15 — e o aviso diz quantas unidades ficaram
+ *   fora da primeira semana e por quê. Edição manual continua livre
+ *   para qualquer dia (exceções se resolvem editando).
  * - Todas as paradas de um agrupamento na mesma data e período, na ordem
  *   cadastrada (uma ida só).
  * - O nº de colaboradores é só um PARÂMETRO DE CAPACIDADE (sem nomes):
  *   controla quantas rotas/unidades cabem por dia e por período, com base
  *   na carga estimada (deslocamento + atendimento, usando os tempos do
  *   cadastro quando preenchidos). Normalmente até esse nº de rotas por
- *   dia, espalhadas pelos dias úteis da quinzena; se não couber, compacta
- *   com mais de um agrupamento por dia em períodos distintos e, se ainda
- *   assim passar da capacidade, avisa em vez de vazar para a 2ª quinzena.
+ *   dia; se não couber, compacta com mais de um agrupamento por dia em
+ *   períodos distintos e avisa em vez de estourar o horário comercial.
  * - Período: respeita o "melhor horário" da maioria do grupo quando
  *   preenchido; sem preenchimento, alterna manhã/tarde entre os grupos,
  *   com os grupos mais pesados de manhã.
@@ -27,20 +34,22 @@
  *   maior (ex.: trimestral) só entram se nunca foram visitadas ou se o
  *   vencimento cair até o fim do mês planejado.
  * - Unidade já visitada no mês planejado não é reagendada.
- * - Unidades pesadas (muitos dispositivos — marcadas com `heavy` no cadastro): visita mais demorada,
+ * - Unidades pesadas (muitos dispositivos, marcadas com `heavy` no
+ *   cadastro): visita mais demorada,
  *   então contam carga estimada maior (120 min quando o tempo real
- *   não está preenchido), o mês ganha um dia de rota extra para
- *   espalhar, e a atribuição penaliza empilhar unidade pesada com
- *   outra pesada ou com muitas unidades no mesmo dia. 
+ *   não está preenchido) e a atribuição penaliza empilhar unidade
+ *   pesada com outra pesada ou com muitas unidades no mesmo dia
+ *   (dia de pesada mira ficar abaixo da meta de ~4).
  * - Horário comercial (2026-12-29, ver lib/schedule.ts): expediente
  *   07:00–16:24, visitas só dentro de 08:00–16:24, almoço padrão
  *   12:00–13:00 sem atendimento. Manhã começa às 08:00; tarde às
  *   13:00 ou quando a manhã estimada terminar. Nenhum período
- *   automático termina depois das 16:24: se a carga não couber nos
- *   dias escolhidos, redistribui para outro dia útil da quinzena; se
- *   não couber em nenhum, o agrupamento fica fora do automático e o
- *   aviso na tela diz o porquê (edição manual continua livre, com
- *   alerta visual quando estoura o horário).
+ *   automático termina depois das 16:24: se a carga não couber na
+ *   primeira semana, redistribui para o dia útil seguinte antes de
+ *   estourar o horário; se não couber em nenhum dia até o dia 15, o
+ *   agrupamento fica fora do automático e o aviso na tela diz o
+ *   porquê (edição manual continua livre, com alerta visual quando
+ *   estoura o horário).
  */
 
 import type { PoolClient } from "pg";
@@ -94,13 +103,17 @@ export interface PlanOptions {
 
 export interface PlanResult {
   items: PlannedItem[];
-  /** Aviso quando a capacidade não coube na primeira quinzena. */
+  /** Aviso de transbordo da primeira semana / capacidade / horário. */
   warning: string | null;
   /** Agrupamentos colocados acima da capacidade estimada. */
   overflowGroups: number;
   /** Agrupamentos fora do automático por não caberem no horário
-   * comercial (08:00–16:24) em nenhum dia útil da quinzena. */
+   * comercial (08:00–16:24) em nenhum dia útil até o dia 15. */
   unscheduledGroups: string[];
+  /** Unidades planejadas na primeira semana (primeiros 5 dias úteis). */
+  firstWeekUnits: number;
+  /** Unidades que transbordaram para depois da primeira semana. */
+  outsideFirstWeekUnits: number;
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
@@ -185,15 +198,13 @@ export function nationalHolidays(year: number): Set<string> {
   return new Set([...fixed, ...movable]);
 }
 
-/**
- * Dias úteis da PRIMEIRA QUINZENA do mês (dias 1–15, seg–sex, sem
- * feriado nacional), em ordem. É só nesses dias que o planejamento
- * automático agenda.
- */
-export function workdaysOfFirstFortnight(year: number, month: number): string[] {
+/** Meta de equilíbrio do planejamento: ~4 unidades por dia. */
+export const TARGET_UNITS_PER_DAY = 4;
+
+function workdaysUntil(year: number, month: number, lastDay: number): string[] {
   const holidays = nationalHolidays(year);
   const days: string[] = [];
-  for (let day = 1; day <= 15; day++) {
+  for (let day = 1; day <= lastDay; day++) {
     const date = new Date(Date.UTC(year, month - 1, day));
     const dow = date.getUTCDay();
     if (dow === 0 || dow === 6) continue;
@@ -202,6 +213,25 @@ export function workdaysOfFirstFortnight(year: number, month: number): string[] 
     days.push(iso);
   }
   return days;
+}
+
+/**
+ * Dias úteis da PRIMEIRA SEMANA do mês: os primeiros 5 dias úteis
+ * (seg–sex, sem feriado nacional) — a primeira semana de trabalho.
+ * Ex.: janeiro/2027 começa com feriado na sexta 01/01, então a
+ * primeira semana é 04–08/01. É o alvo principal do planejamento.
+ */
+export function workdaysOfFirstWeek(year: number, month: number): string[] {
+  return workdaysUntil(year, month, 15).slice(0, 5);
+}
+
+/**
+ * Dias úteis até o dia 15: janela máxima do automático. A primeira
+ * semana é o alvo; o transbordo mínimo usa os dias seguintes desta
+ * lista, nunca depois do dia 15.
+ */
+export function workdaysOfFirstFortnight(year: number, month: number): string[] {
+  return workdaysUntil(year, month, 15);
 }
 
 function addMonthsIso(isoDate: string, months: number): string {
@@ -304,31 +334,42 @@ export function planMonth(
     .sort((a, b) => a.firstSortOrder - b.firstSortOrder);
 
   if (groups.length === 0) {
-    return { items: [], warning: null, overflowGroups: 0, unscheduledGroups: [] };
+    return {
+      items: [],
+      warning: null,
+      overflowGroups: 0,
+      unscheduledGroups: [],
+      firstWeekUnits: 0,
+      outsideFirstWeekUnits: 0,
+    };
   }
 
-  // Primeira quinzena: dias úteis de 1 a 15. No mês corrente, nunca no
-  // passado — se a quinzena já passou, avisa em vez de vazar para depois.
+  // Alvo: primeira semana (dias 1–7), ~4 unidades/dia. Janela máxima
+  // do automático: dias úteis até o dia 15, para o transbordo mínimo.
+  // No mês corrente, nunca no passado.
   const isCurrentMonth = todayIso.slice(0, 7) === `${year}-${pad(month)}`;
+  const firstWeekDaySet = new Set(workdaysOfFirstWeek(year, month));
   let days = workdaysOfFirstFortnight(year, month);
   if (isCurrentMonth) days = days.filter((day) => day >= todayIso);
   if (days.length === 0) {
     return {
       items: [],
       warning:
-        "Não há dias úteis restantes na primeira quinzena deste mês, " +
-        "então nada foi agendado automaticamente. Adicione os itens " +
+        "Não há dias úteis restantes até o dia 15 deste mês, então " +
+        "nada foi agendado automaticamente. Adicione os itens " +
         "manualmente ou gere o planejamento do próximo mês.",
       overflowGroups: groups.length,
       unscheduledGroups: groups.map((g) => g.routeGroup),
+      firstWeekUnits: 0,
+      outsideFirstWeekUnits: 0,
     };
   }
 
   // Capacidade: o nº de colaboradores é só um parâmetro (sem nomes).
-  // Normal: até esse nº de rotas por dia, espalhadas pela quinzena.
-  // Se não couber nos dias úteis da quinzena, compacta até o dobro
-  // (um agrupamento por período para cada colaborador); acima disso,
-  // coloca mesmo assim dentro da quinzena e avisa.
+  // Normal: até esse nº de rotas por dia. Se não couber nos dias
+  // candidatos, compacta até o dobro (um agrupamento por período para
+  // cada colaborador); acima disso, coloca mesmo assim dentro da
+  // janela (até o dia 15) e do horário comercial, e avisa.
   const capacity = Math.max(
     1,
     Math.floor(options.capacityCollaborators ?? 2) || 1,
@@ -339,26 +380,6 @@ export function planMonth(
   }
   if (Math.ceil(groups.length / groupsPerDayCap) > days.length) {
     groupsPerDayCap = Math.ceil(groups.length / days.length);
-  }
-  // Com unidade pesada no mês, um dia de rota extra para espalhar a
-  // carga (dia da pesada fica mais leve), se a quinzena comportar.
-  const hasHeavy = groups.some((g) => g.units.some((u) => u.heavy));
-  const routeDaysNeeded = Math.min(
-    days.length,
-    Math.ceil(groups.length / groupsPerDayCap) + (hasHeavy ? 1 : 0),
-  );
-  const chosenDays: string[] = [];
-  {
-    const used = new Set<number>();
-    for (let i = 0; i < routeDaysNeeded; i++) {
-      let index = Math.floor(((i + 0.5) * days.length) / routeDaysNeeded);
-      index = Math.min(index, days.length - 1);
-      while (used.has(index) && index < days.length - 1) index++;
-      while (used.has(index) && index > 0) index--;
-      used.add(index);
-      chosenDays.push(days[index]);
-    }
-    chosenDays.sort();
   }
 
   // Período preferido de cada grupo: best_time, senão pesados de manhã
@@ -383,15 +404,13 @@ export function planMonth(
     }
   }
 
-  // Atribuição gulosa do grupo mais pesado para o mais leve, equilibrando
-  // unidades e carga estimada por dia/período. Horário comercial é
-  // restrição dura do automático: o período estimado (carga dividida
-  // entre os colaboradores, manhã a partir das 08:00, tarde a partir
-  // das 13:00 ou do fim da manhã, pulando o almoço) nunca termina
-  // depois das 16:24. Para isso, os dias candidatos são TODOS os dias
-  // úteis da quinzena — os dias escolhidos para espalhar são
-  // preferidos, mas um dia extra da quinzena entra antes de estourar
-  // o horário. Níveis (tier):
+  // Atribuição gulosa do grupo mais pesado para o mais leve,
+  // concentrando na primeira semana com ~4 unidades/dia. Horário
+  // comercial é restrição dura do automático: o período estimado
+  // (carga dividida entre os colaboradores, manhã a partir das
+  // 08:00, tarde a partir das 13:00 ou do fim da manhã, pulando o
+  // almoço) nunca termina depois das 16:24 — transbordar para o dia
+  // útil seguinte vem antes de estourar o horário. Níveis (tier):
   // 0 = dentro da capacidade (rotas/dia) e do horário comercial;
   // 1 = compactação (mais rotas no dia), ainda dentro do horário;
   // 2 = rotas do período acima da capacidade, dentro do horário;
@@ -412,7 +431,6 @@ export function planMonth(
     dayMinutes.set(date, (dayMinutes.get(date) ?? 0) + value.minutes);
     dayUnits.set(date, (dayUnits.get(date) ?? 0) + value.units);
   }
-  const chosenDaySet = new Set(chosenDays);
   const assignment = new Map<
     string,
     { date: string; period: AgendaPeriod; tier: number }
@@ -464,25 +482,38 @@ export function planMonth(
         else if (dayGroups < groupsPerDayCap && routesOk) tier = 0;
         else if (routesOk) tier = 1;
         else tier = 2;
-        // Dentro do nível: dia escolhido para espalhar antes de dia
-        // extra da quinzena, período preferido, dia com menos carga e
-        // menos unidades, e dia mais cedo — nessa ordem de peso.
+        // Dentro do nível, nesta ordem de peso: ficar na primeira
+        // semana; não passar muito da meta de ~4 unidades/dia (5 é
+        // aceitável, 6+ só se transbordar for pior); dia de unidade
+        // pesada mais leve e sem empilhar pesadas; período
+        // preferido; dia com menos carga/unidades; dia mais cedo.
+        const resultingUnits =
+          (dayUnits.get(date) ?? 0) + group.units.length;
+        const excess = resultingUnits - TARGET_UNITS_PER_DAY;
+        const excessPenalty =
+          excess <= 0
+            ? 0
+            : excess === 1
+              ? 600_000
+              : 600_000 + (excess - 1) * 4_000_000;
         const groupHeavy = group.units.filter((u) => u.heavy).length;
+        const dayHasHeavy = (dayHeavy.get(date) ?? 0) > 0;
         const heavyPenalty =
-          groupHeavy > 0 && (dayHeavy.get(date) ?? 0) > 0
-            ? 400_000
-            : (groupHeavy > 0 || (dayHeavy.get(date) ?? 0) > 0) &&
-                (dayUnits.get(date) ?? 0) + group.units.length > 6
-              ? 200_000
+          groupHeavy > 0 && dayHasHeavy
+            ? 1_200_000
+            : (groupHeavy > 0 || dayHasHeavy) &&
+                resultingUnits > TARGET_UNITS_PER_DAY
+              ? 300_000
               : 0;
         const score =
           tier * 10_000_000 +
-          (chosenDaySet.has(date) ? 0 : 2_000_000) +
+          (firstWeekDaySet.has(date) ? 0 : 3_000_000) +
+          excessPenalty +
           heavyPenalty +
           (period === preferred ? 0 : 100_000) +
           ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
-          ((dayUnits.get(date) ?? 0) + group.units.length) * 100 +
-          days.indexOf(date);
+          resultingUnits * 100 +
+          days.indexOf(date) * 20_000;
         if (!best || score < best.score) {
           best = { date, period, tier, score };
         }
@@ -491,8 +522,8 @@ export function planMonth(
     // days nunca é vazio aqui, então best sempre existe.
     const chosen = best as { date: string; period: AgendaPeriod; tier: number };
     if (chosen.tier >= 3) {
-      // Não coube no horário comercial em nenhum dia útil da
-      // quinzena: não agenda fora do horário; avisa e deixa para
+      // Não coube no horário comercial em nenhum dia útil até o
+      // dia 15: não agenda fora do horário; avisa e deixa para
       // edição manual / mais colaboradores.
       unscheduledGroups.push(group.routeGroup);
       continue;
@@ -525,26 +556,46 @@ export function planMonth(
     return slot !== undefined && slot.tier >= 1;
   }).length;
   const overflowGroups = compactedGroups + unscheduledGroups.length;
+  let firstWeekUnits = 0;
+  let outsideFirstWeekUnits = 0;
+  for (const group of groups) {
+    const slot = assignment.get(group.routeGroup);
+    if (!slot) continue;
+    if (firstWeekDaySet.has(slot.date)) firstWeekUnits += group.units.length;
+    else outsideFirstWeekUnits += group.units.length;
+  }
   const warningParts: string[] = [];
+  if (outsideFirstWeekUnits > 0) {
+    const firstWeekWorkdays = days.filter((d) => firstWeekDaySet.has(d)).length;
+    warningParts.push(
+      `${outsideFirstWeekUnits} unidade${outsideFirstWeekUnits > 1 ? "s ficaram" : " ficou"} ` +
+        `fora da primeira semana (transbordo mínimo para os dias úteis ` +
+        `seguintes): a primeira semana tem ${firstWeekWorkdays} ` +
+        `${firstWeekWorkdays === 1 ? "dia útil" : "dias úteis"} e, com a meta de ` +
+        `~${TARGET_UNITS_PER_DAY} unidades/dia, as regras das unidades ` +
+        "pesadas e o horário comercial (08:00–16:24), não coube tudo " +
+        "nela sem estourar o dia. Edição manual continua livre.",
+    );
+  }
   if (unscheduledGroups.length > 0) {
     warningParts.push(
       `${unscheduledGroups.join(", ")} não coube` +
         (unscheduledGroups.length > 1 ? "ram" : "") +
         ` no horário comercial das visitas (08:00–${Math.floor(WORK_HOURS.workdayEnd / 60)}:${String(WORK_HOURS.workdayEnd % 60).padStart(2, "0")}, ` +
-        "com almoço 12:00–13:00) em nenhum dia útil da primeira " +
-        "quinzena com a capacidade atual, então ficou fora do " +
-        "planejamento automático. Aumente o nº de colaboradores ou " +
-        "adicione manualmente.",
+        "com almoço 12:00–13:00) em nenhum dia útil até o dia 15 " +
+        "com a capacidade atual, então ficou fora do planejamento " +
+        "automático. Aumente o nº de colaboradores ou adicione " +
+        "manualmente.",
     );
   }
   if (compactedGroups > 0) {
     warningParts.push(
       `A capacidade de ${capacity} colaborador${capacity > 1 ? "es" : ""} ` +
-        `não coube folgada na primeira quinzena: ${compactedGroups} ` +
+        `não coube folgada: ${compactedGroups} ` +
         `agrupamento${compactedGroups > 1 ? "s ficaram" : " ficou"} ` +
-        "compactado(s) dentro da quinzena e do horário comercial, " +
-        "acima da capacidade estimada por dia/período. Aumente o nº " +
-        "de colaboradores ou mova itens manualmente se ficar pesado.",
+        "compactado(s) dentro do horário comercial, acima da " +
+        "capacidade estimada por dia/período. Aumente o nº de " +
+        "colaboradores ou mova itens manualmente se ficar pesado.",
     );
   }
   const warning = warningParts.length > 0 ? warningParts.join(" ") : null;
@@ -569,7 +620,14 @@ export function planMonth(
       a.plannedDate.localeCompare(b.plannedDate) ||
       a.period.localeCompare(b.period),
   );
-  return { items, warning, overflowGroups, unscheduledGroups };
+  return {
+    items,
+    warning,
+    overflowGroups,
+    unscheduledGroups,
+    firstWeekUnits,
+    outsideFirstWeekUnits,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -647,6 +705,8 @@ export async function generatePlanInTx(
   warning: string | null;
   overflowGroups: number;
   unscheduledGroups: string[];
+  firstWeekUnits: number;
+  outsideFirstWeekUnits: number;
 }> {
   const [start, end] = monthRange(year, month);
   const manual = await client.query<{
@@ -731,5 +791,7 @@ export async function generatePlanInTx(
     warning: planned.warning,
     overflowGroups: planned.overflowGroups,
     unscheduledGroups: planned.unscheduledGroups,
+    firstWeekUnits: planned.firstWeekUnits,
+    outsideFirstWeekUnits: planned.outsideFirstWeekUnits,
   };
 }

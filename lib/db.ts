@@ -295,6 +295,20 @@ export function ensureDb(): Promise<void> {
             "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
+        // Replanejamento de janeiro/2027 concentrando na primeira
+        // semana, ~4 unidades/dia (v5, 2026-12-29): substitui itens
+        // automáticos e preserva manuais, uma única vez. Fica depois
+        // das versões anteriores para ser o estado final também em
+        // banco novo.
+        const seededV5 = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v5'",
+        );
+        if (!seededV5.rows.length) {
+          await generatePlanInTx(client, 2027, 1, null, "2026-12-29");
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v5', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK").catch(() => undefined);

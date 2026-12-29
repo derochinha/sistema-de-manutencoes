@@ -124,7 +124,7 @@ paths:
         "201": { description: Criado }
   /api/agenda/generate:
     post:
-      summary: Gera o planejamento automático do mês (primeira quinzena)
+      summary: Gera o planejamento automático do mês (primeira semana, ~4 unidades/dia)
       requestBody:
         required: true
         content:
@@ -145,6 +145,19 @@ paths:
                   created: { type: integer }
                   preservedManual: { type: integer }
                   warning: { type: string, nullable: true }
+  /api/agenda/export:
+    get:
+      summary: Baixa a agenda do mês em .ics (Google Agenda/Outlook/Apple)
+      parameters:
+        - name: month
+          in: query
+          schema: { type: string, example: "2027-01" }
+      responses:
+        "200":
+          description: Arquivo .ics (um evento por rota/período)
+          content:
+            text/calendar:
+              schema: { type: string }
   /api/visits:
     post:
       summary: Confirma visita (espelho de gestão do Produttivo)

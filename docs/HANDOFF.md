@@ -39,7 +39,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
   administrador; admin cria os demais usuários). Banco compartilhado:
   toda a equipe vê os mesmos dados.
 - Agenda mensal flexível e editável, com planejamento automático.
-  Janeiro/2027 já planejado: 05, 07, 12 e 14/01.
+  Janeiro/2027 já planejado na primeira semana (04–08/01).
 - Quadro de rotas imprimível (mapa esquemático + checklist) e folha de
   planejamento mensal imprimível.
 - Exportação de dados (JSON completo / CSV de unidades) para integração.
@@ -73,10 +73,18 @@ Postgres — ver `docs/ARQUITETURA.md`.
 
 ## Regras de negócio e decisões
 
-1. **Primeira quinzena**: o planejamento automático só agenda em dias
-   úteis de 1 a 15, fora de feriados nacionais. Nunca depois do dia 15;
-   edição manual é livre para qualquer dia. Se não couber, compacta
-   dentro da quinzena e avisa, em vez de vazar para a segunda metade.
+1. **Primeira semana, ~4 unidades/dia** (2026-12-29, substitui a
+   primeira quinzena como alvo): o planejamento automático concentra
+   as manutenções nos **primeiros 5 dias úteis** do mês (ex.:
+   janeiro/2027, com 01/01 feriado numa sexta, é 04–08/01), mirando
+   cerca de **4 unidades por dia** (meta de equilíbrio, não teto
+   rígido — alguns dias terão 5). Só dias úteis fora de feriados
+   nacionais. Se não couber (poucos dias úteis, pesadas, horário
+   comercial), transborda o mínimo para os dias úteis seguintes,
+   nunca depois do dia 15, e o aviso diz quantas unidades ficaram
+   fora da primeira semana e por quê. Edição manual é livre para
+   qualquer dia.
+
 2. **Capacidade sem nomes**: o nº de colaboradores é só um parâmetro
    (padrão 2, editável na agenda) que controla quantas rotas/unidades
    cabem por dia/período. Não nomear colaboradores nem atribuir
@@ -102,7 +110,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
    estimada terminar; carga que atravessa o almoço pula o intervalo.
    A carga do período é dividida entre os colaboradores disponíveis
    (estimativas até os tempos reais serem preenchidos). O automático
-   nunca termina período depois das 16:24: redistribui na quinzena e
+   nunca termina período depois das 16:24: transborda para o dia útil seguinte e
    avisa se um agrupamento não couber. Item manual fora do horário
    gera alerta sem bloquear a edição.
 6. **Período** (manhã/tarde) pelo `best_time` do cadastro; sem
@@ -117,6 +125,18 @@ Postgres — ver `docs/ARQUITETURA.md`.
    valor é sugestão até a Engenharia fechar.
 10. **Status derivados**: agenda concluída = existe visita confirmada no
     mês; atrasada = data passada sem visita. Não duplicar estado.
+
+11. **Google Agenda (exportação, sem OAuth)**: botão na agenda baixa
+    o mês em **.ics** (`GET /api/agenda/export?month=AAAA-MM`, com
+    login; um evento por rota/período, horários estimados, fuso
+    America/Sao_Paulo, UID estável por data/período/rota) para
+    importar no Google Agenda (Configurações → Importar e exportar);
+    cada rota na lista tem link **“Google Agenda”** (URL template)
+    para adicionar só aquele dia. O .ics é uma **foto do mês**: se o
+    planejamento mudar, exportar e importar de novo. Evolução
+    possível, não implementada: assinatura automática via feed .ics
+    com token secreto ou sincronização OAuth de mão dupla. Ver
+    `lib/calendar.ts`.
 
 ## Pendências conhecidas e próximos passos
 
