@@ -55,6 +55,8 @@ lib/
   map.ts              cores/status do mapa e imagem p/ impressão (tiles OSM)
   schedule.ts         horário comercial/CLT e horários estimados
   agenda-db.ts        leitura da agenda e capacidade
+                      (regenerar com ajustes manuais pede confirmação:
+                       API exige manualMode, 409 sem modo)
   agenda-input.ts     validação de entrada da agenda
   auth.ts             senha (scrypt), sessão (cookie HMAC)
   http.ts             helpers de API (auth, erros, validação)

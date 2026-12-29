@@ -53,7 +53,8 @@ curva de aprendizado prejudicial às operações.
   - capacidade por **nº de colaboradores** (parâmetro, sem nomes),
     unidades com muitos dispositivos distribuídas em dias mais leves,
     feriados nacionais fora, periodicidades diferentes por unidade e
-    edição manual preservada ao regenerar;
+    ao regenerar, o sistema pergunta se mantém ou descarta os
+    ajustes manuais do mês;
   - **calendário com prévia** das unidades de cada dia (status em chips).
 - **Google Agenda**: exportação do mês em **.ics** e link
   "Adicionar ao Google Agenda" por rota/dia.

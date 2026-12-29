@@ -124,7 +124,7 @@ paths:
         "201": { description: Criado }
   /api/agenda/generate:
     post:
-      summary: Gera o planejamento automático do mês (primeira semana, ~4 unidades/dia)
+      summary: Gera o planejamento automático do mês (primeira semana, ~4 unidades/dia). Com itens manuais no mês, manualMode é obrigatório (keep mantém, discard apaga os manuais do mês e regenera tudo); sem modo e havendo manuais, 409 e nada muda
       requestBody:
         required: true
         content:
@@ -134,6 +134,7 @@ paths:
               required: [month]
               properties:
                 month: { type: string, example: "2027-01" }
+                manualMode: { type: string, enum: [keep, discard], description: "O que fazer com os ajustes manuais do mês; obrigatório quando eles existem" }
       responses:
         "200":
           description: Resultado da geração
@@ -144,7 +145,26 @@ paths:
                 properties:
                   created: { type: integer }
                   preservedManual: { type: integer }
+                  discardedManual: { type: integer }
                   warning: { type: string, nullable: true }
+        "409":
+          description: Há ajustes manuais no mês e manualMode não foi informado — nada foi alterado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, example: "manual-items-exist" }
+                  manualCount: { type: integer }
+                  manualItems:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        unitName: { type: string }
+                        plannedDate: { type: string, format: date }
+                        period: { type: string, enum: [manha, tarde] }
   /api/agenda/export:
     get:
       summary: Baixa a agenda do mês em .ics (Google Agenda/Outlook/Apple)

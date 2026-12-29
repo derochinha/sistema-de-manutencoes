@@ -127,6 +127,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
+  // Confirmação ao regenerar com ajustes manuais no mês: manter ou
+  // descartar (o servidor também exige a escolha — 409 sem modo).
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
 
   // Formulário do sheet
   const [formUnitId, setFormUnitId] = useState<number>(units[0]?.id ?? 0);
@@ -342,34 +345,48 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     triggerPrint("plan");
   }
 
-  async function generate() {
-    const ok = window.confirm(
-      `Gerar o planejamento automático de ${MONTHS[month - 1]}/${year}?\n\n` +
-        "As manutenções são concentradas na primeira semana do mês " +
-        "(dias 1–7), mirando cerca de 4 unidades por dia em dias úteis; " +
-        "se não couber, transborda o mínimo para os dias úteis " +
-        "seguintes. Os itens automáticos do mês são refeitos; itens " +
-        "que você editou ou adicionou à mão são preservados.",
-    );
-    if (!ok) return;
+  const manualItems = useMemo(
+    () => (items ?? []).filter((i) => i.source === "manual"),
+    [items],
+  );
+
+  async function doGenerate(manualMode?: "keep" | "discard") {
+    setConfirmGenerate(false);
     await run(async () => {
       const result = await api<{
         created: number;
         preservedManual: number;
+        discardedManual: number;
         warning: string | null;
       }>("/api/agenda/generate", {
         method: "POST",
-        body: { month: monthKey(year, month) },
+        body: {
+          month: monthKey(year, month),
+          ...(manualMode ? { manualMode } : {}),
+        },
       });
       notify(
         `Planejamento gerado: ${result.created} itens` +
-          (result.preservedManual
-            ? `, ${result.preservedManual} manuais preservados.`
-            : ".") +
+          (result.discardedManual
+            ? `, ${result.discardedManual} ajustes manuais descartados.`
+            : result.preservedManual
+              ? `, ${result.preservedManual} manuais mantidos.`
+              : ".") +
           (result.warning ? ` Atenção: ${result.warning}` : ""),
       );
     });
   }
+
+  function generate() {
+    // Com ajustes manuais no mês, pergunta antes (manter/descartar/
+    // cancelar). Sem manuais, regenera direto, sem fricção.
+    if (manualItems.length > 0) {
+      setConfirmGenerate(true);
+      return;
+    }
+    void doGenerate();
+  }
+
 
   return (
     <section aria-label="Agenda mensal" className="min-w-0">
@@ -505,8 +522,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             {formatClock(WORK_HOURS.lunchStart)}–
             {formatClock(WORK_HOURS.lunchEnd)}; os horários por período são
             estimativas a partir da carga. Ao mudar o nº de colaboradores,
-            gere o planejamento de novo para o plano se adaptar (itens
-            manuais são preservados).
+            gere o planejamento de novo para o plano se adaptar (se
+            houver ajustes manuais no mês, o sistema pergunta se mantém
+            ou descarta).
           </p>
           {capacity.overloadedPeriods > 0 && (
             <p className="alert alert-error" role="alert">
@@ -546,7 +564,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia (dia de pesada mira ficar abaixo das ~4 unidades).</li>
             <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático transborda para o dia útil seguinte antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas (carga dividida entre os colaboradores) até os tempos reais serem preenchidos.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
-            <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado vira manual e não é sobrescrito ao regenerar.</li>
+            <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado ou adicionado à mão vira <strong>manual</strong>: ao regenerar o mês, o sistema pergunta se você quer <strong>manter os ajustes manuais</strong> (regenera só os automáticos ao redor) ou <strong>descartar e regenerar tudo</strong> do zero. Sem ajustes manuais no mês, regenera direto. Visitas confirmadas e outros meses nunca são afetados.</li>
             <li><strong>Google Agenda</strong>: o botão “Exportar para Google Agenda (.ics)” baixa os eventos do mês (um por rota/período, com horários estimados) para importar no Google Agenda em Configurações → Importar e exportar. É uma foto do mês: se o planejamento mudar, exporte e importe de novo. Para um dia específico, use o link “Google Agenda” ao lado de cada rota na lista abaixo.</li>
           </ul>
         </details>
@@ -879,7 +897,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                               notes: formNotes,
                             },
                           }),
-                        "Item atualizado (manual, não será sobrescrito).",
+                        "Item atualizado (manual; ao regenerar, o sistema pergunta se mantém).",
                       );
                     } else if (sheet.kind === "add") {
                       void run(
@@ -934,6 +952,81 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   Cancelar
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmGenerate && (
+        <div
+          className="fixed inset-0 bg-[rgba(24,26,30,0.58)] z-40 grid items-end justify-items-center min-[720px]:place-items-center min-[720px]:p-6"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirm-generate-title"
+        >
+          <div className="bg-surface w-full min-w-0 max-w-[560px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-[18px] shadow-sm min-[720px]:rounded-[18px] p-5 max-[640px]:px-3.5 max-[640px]:pt-4 max-[640px]:pb-[calc(16px+env(safe-area-inset-bottom))]">
+            <h2
+              id="confirm-generate-title"
+              className="m-0 mb-2 min-w-0 text-[1.2rem] font-bold text-ink [overflow-wrap:anywhere]"
+            >
+              Regenerar {MONTHS[month - 1]}/{year}?
+            </h2>
+            <p className="m-0 mb-3 min-w-0 text-muted text-[0.92rem] leading-relaxed [overflow-wrap:anywhere]">
+              Este mês tem{" "}
+              <strong className="text-ink">
+                {manualItems.length} ajuste{manualItems.length > 1 ? "s" : ""}{" "}
+                manual{manualItems.length > 1 ? "is" : ""}
+              </strong>{" "}
+              (itens criados ou editados à mão). O que fazer com eles ao
+              gerar o planejamento automático de novo?
+            </p>
+            <ul className="m-0 mb-4 grid max-h-[32dvh] gap-1.5 overflow-y-auto rounded-xl border border-line bg-[#f7f9fb] p-3 pl-3 text-[0.9rem] leading-relaxed">
+              {manualItems.slice(0, 10).map((item) => (
+                <li key={item.id} className="min-w-0 [overflow-wrap:anywhere]">
+                  <strong>{item.unitName}</strong> · {formatDate(item.plannedDate)}{" "}
+                  · {item.period === "manha" ? "manhã" : "tarde"}
+                </li>
+              ))}
+              {manualItems.length > 10 && (
+                <li className="text-muted">
+                  …e mais {manualItems.length - 10} ajuste
+                  {manualItems.length - 10 > 1 ? "s" : ""} manual
+                  {manualItems.length - 10 > 1 ? "is" : ""}.
+                </li>
+              )}
+            </ul>
+            <div className="grid gap-2">
+              <button
+                className="btn btn-primary min-h-[48px] min-w-0 whitespace-normal"
+                type="button"
+                disabled={busy}
+                onClick={() => void doGenerate("keep")}
+              >
+                Manter ajustes manuais
+              </button>
+              <p className="m-0 -mt-1 text-center text-[0.84rem] text-muted">
+                Regenera só os itens automáticos, ao redor dos manuais.
+              </p>
+              <button
+                className="btn btn-danger-ghost min-h-[48px] min-w-0 whitespace-normal"
+                type="button"
+                disabled={busy}
+                onClick={() => void doGenerate("discard")}
+              >
+                Descartar ajustes manuais e regenerar tudo
+              </button>
+              <p className="m-0 -mt-1 text-center text-[0.84rem] text-muted">
+                Os ajustes manuais de {MONTHS[month - 1]}/{year} serão
+                perdidos. Visitas confirmadas e outros meses não são
+                afetados.
+              </p>
+              <button
+                className="btn min-h-[48px] min-w-0 whitespace-normal"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmGenerate(false)}
+              >
+                Cancelar
+              </button>
             </div>
           </div>
         </div>

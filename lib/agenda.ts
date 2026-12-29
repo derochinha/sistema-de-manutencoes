@@ -50,6 +50,10 @@
  *   agrupamento fica fora do automático e o aviso na tela diz o
  *   porquê (edição manual continua livre, com alerta visual quando
  *   estoura o horário).
+ * - Regenerar com itens manuais no mês (2026-12-29): o sistema
+ *   PERGUNTA se mantém ou descarta os ajustes manuais daquele mês
+ *   (modal na tela; API exige o modo). Sem escolha explícita, nada
+ *   manual é apagado. Sem itens manuais, regenera direto.
  */
 
 import type { PoolClient } from "pg";
@@ -688,8 +692,20 @@ async function loadPlanUnits(
 }
 
 /**
- * (Re)gera o planejamento automático do mês: substitui os itens 'auto'
- * e preserva os 'manual' (unidades já agendadas à mão não duplicam).
+ * O que fazer com os itens manuais do mês ao regenerar (2026-12-29):
+ * a tela pergunta ao usuário e o servidor só descarta com escolha
+ * explícita. "keep" preserva os manuais e regenera os automáticos ao
+ * redor; "discard" apaga os manuais do mês e gera tudo do zero.
+ */
+export type ManualMode = "keep" | "discard";
+
+/**
+ * (Re)gera o planejamento automático do mês: substitui os itens 'auto'.
+ * Os itens 'manual' são preservados (unidades já agendadas à mão não
+ * duplicam), salvo quando `manualMode === "discard"` — escolha
+ * explícita do usuário na confirmação da tela; o padrão é preservar,
+ * então nenhuma chamada sem modo apaga ajuste manual. Só itens de
+ * agenda do mês são tocados: visitas/histórico e outros meses nunca.
  * Roda dentro da transação recebida.
  */
 export async function generatePlanInTx(
@@ -698,9 +714,11 @@ export async function generatePlanInTx(
   month: number,
   userId: number | null,
   today: string,
+  manualMode: ManualMode = "keep",
 ): Promise<{
   created: number;
   preservedManual: number;
+  discardedManual: number;
   capacityCollaborators: number;
   warning: string | null;
   overflowGroups: number;
@@ -727,12 +745,15 @@ export async function generatePlanInTx(
         AND a.source = 'manual'`,
     [start, end],
   );
-  const manualUnitIds = new Set(manual.rows.map((r) => r.unit_id));
+  const discardManual = manualMode === "discard";
+  const manualUnitIds = discardManual
+    ? new Set<number>()
+    : new Set(manual.rows.map((r) => r.unit_id));
   // Ocupação dos itens manuais conta para a capacidade do dia/período.
   const manualOccupancy = new Map<string, SlotOccupancy>();
   const manualGroupsPerDay = new Map<string, number>();
   const seenManualGroup = new Set<string>();
-  for (const row of manual.rows) {
+  for (const row of discardManual ? [] : manual.rows) {
     const date = toDateOnly(row.planned_date);
     const key = `${date}:${row.period}`;
     const slot = manualOccupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
@@ -769,6 +790,17 @@ export async function generatePlanInTx(
         AND source = 'auto'`,
     [start, end],
   );
+  if (discardManual) {
+    // Escolha explícita do usuário: apaga só os itens manuais DESTE
+    // mês. Visitas confirmadas/histórico e outros meses não são
+    // tocados.
+    await client.query(
+      `DELETE FROM agenda_items
+        WHERE planned_date >= $1::date AND planned_date <= $2::date
+          AND source = 'manual'`,
+      [start, end],
+    );
+  }
 
   const units = await loadPlanUnits(client, year, month);
   const planned = planMonth(units, year, month, today, manualUnitIds, {
@@ -787,6 +819,7 @@ export async function generatePlanInTx(
   return {
     created: planned.items.length,
     preservedManual: manualUnitIds.size,
+    discardedManual: discardManual ? manual.rows.length : 0,
     capacityCollaborators,
     warning: planned.warning,
     overflowGroups: planned.overflowGroups,

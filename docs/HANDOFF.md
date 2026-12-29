@@ -127,8 +127,15 @@ Postgres — ver `docs/ARQUITETURA.md`.
 7. **Periodicidade**: mensais todo mês; trimestral só entra se vencida,
    sem visita registrada ou vencendo no mês. Unidade já visitada no mês
    não é reagendada.
-8. **Regenerar preserva o manual**: itens editados/criados à mão
-   (`source='manual'`) não são sobrescritos ao gerar o planejamento.
+8. **Regenerar pergunta sobre o manual** (2026-12-29): se o mês tiver
+   itens editados/criados à mão (`source='manual'`), ao gerar o
+   planejamento o sistema **pergunta** — manter os ajustes manuais
+   (regenera só os automáticos ao redor), descartar e regenerar tudo
+   do zero, ou cancelar. A API exige o modo (`manualMode: "keep" |
+   "discard"`); sem modo e havendo manuais, responde 409 e não muda
+   nada — nada manual é apagado sem escolha explícita. Sem itens
+   manuais no mês, regenera direto. Só itens de agenda do mês são
+   tocados; visitas/histórico e outros meses nunca.
 9. **Relatório do RT**: prazo pré-preenchido visita + 30 dias, ajustável.
    Os POPs da Jumper divergem (30 dias / 5 dias úteis / automático) —
    valor é sugestão até a Engenharia fechar.

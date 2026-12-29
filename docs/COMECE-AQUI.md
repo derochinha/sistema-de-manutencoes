@@ -56,6 +56,11 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
    preenchem onde está vazio.
 8. **Dados fictícios nesta cópia** — nenhum cliente, endereço ou
    documento real.
+9. **Regenerar a agenda pergunta sobre os ajustes manuais**
+   (2026-12-29): havendo itens manuais no mês, o sistema confirma
+   se o usuário quer manter ou descartar antes de regenerar (modal
+   na tela; API exige `manualMode`, 409 sem modo). Nada manual é
+   apagado automaticamente.
 
 ## Dados
 

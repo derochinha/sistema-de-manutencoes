@@ -5,6 +5,18 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Regenerar a agenda confirma os ajustes manuais**: em vez de
+  manter automaticamente o planejamento manual, o sistema agora
+  pergunta. Ao clicar em "Gerar planejamento do mês" havendo itens
+  manuais no mês, abre confirmação (modal) com a quantidade e a
+  lista resumida (unidade/dia/período) e três saídas: manter
+  ajustes manuais (regenera só os automáticos ao redor), descartar
+  e regenerar tudo (apaga os manuais daquele mês, com aviso de
+  perda) ou cancelar. Sem itens manuais, regenera direto.
+  Segurança no servidor: a API aceita `manualMode: "keep" | "discard"`;
+  sem modo e havendo manuais, responde 409 e não muda nada. Visitas
+  confirmadas/histórico e outros meses nunca são afetados.
+
 - **Mapa real (Leaflet + OpenStreetMap) e correção do print do
   mapa**: o mapa não aparecia na impressão do quadro (flex com
   checklist mais alta que a página + SVG sem dimensões intrínsecas

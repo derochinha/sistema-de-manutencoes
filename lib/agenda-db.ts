@@ -1,4 +1,4 @@
-import { generatePlanInTx, monthRange } from "./agenda";
+import { generatePlanInTx, monthRange, type ManualMode } from "./agenda";
 import { query, withTransaction } from "./db";
 import type { AgendaItem, AgendaStatus } from "./types";
 
@@ -68,19 +68,55 @@ export async function loadAgenda(
   });
 }
 
+export interface ManualAgendaItemSummary {
+  unitName: string;
+  plannedDate: string;
+  period: AgendaItem["period"];
+}
+
+/**
+ * Itens manuais (criados/editados à mão) do mês, para a confirmação
+ * de regeneração: a tela pergunta se mantém ou descarta, e o
+ * servidor não apaga nada manual sem o modo explícito.
+ */
+export async function listManualItems(
+  year: number,
+  month: number,
+): Promise<ManualAgendaItemSummary[]> {
+  const [start, end] = monthRange(year, month);
+  const rows = (await query(
+    `SELECT un.name AS unit_name, a.planned_date, a.period
+       FROM agenda_items a
+       JOIN units un ON un.id = a.unit_id
+      WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
+        AND a.source = 'manual'
+      ORDER BY a.planned_date ASC,
+               CASE a.period WHEN 'manha' THEN 0 ELSE 1 END,
+               un.sort_order ASC, a.id ASC`,
+    [start, end],
+  )) as Row[];
+  return rows.map((row) => ({
+    unitName: row.unit_name as string,
+    plannedDate: toDateOnly(row.planned_date),
+    period: row.period as AgendaItem["period"],
+  }));
+}
+
 export async function generatePlan(
   year: number,
   month: number,
   userId: number,
+  manualMode: ManualMode = "keep",
 ): Promise<{
   created: number;
   preservedManual: number;
+  discardedManual: number;
   capacityCollaborators: number;
   warning: string | null;
   overflowGroups: number;
 }> {
   return withTransaction((client) =>
-    generatePlanInTx(client, year, month, userId, todayIso()),
+    generatePlanInTx(client, year, month, userId, todayIso(), manualMode),
   );
 }
 

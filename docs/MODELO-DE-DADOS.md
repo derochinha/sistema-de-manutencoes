@@ -68,7 +68,7 @@ migrações) e `lib/types.ts`.
 | unit_id | FK units | |
 | planned_date | DATE | automático só dias 1–15 úteis |
 | period | TEXT | `manha` ou `tarde` |
-| source | TEXT | `auto` (gerado) ou `manual` (preservado ao regenerar) |
+| source | TEXT | `auto` (gerado) ou `manual` (criado/editado à mão; ao regenerar, o sistema pergunta se mantém ou descarta) |
 | notes | TEXT null | |
 | collaborator_id | FK collaborators null | **dormente** (ver abaixo) |
 | created_by | FK users null | |
