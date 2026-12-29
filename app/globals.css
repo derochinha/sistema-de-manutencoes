@@ -311,7 +311,9 @@
    mensal. Sem data-print (Ctrl+P), sai o quadro, como antes.
    Páginas nomeadas dão o tamanho de cada folha. */
 .print-board,
-.print-plan {
+.print-plan,
+.print-report,
+.print-proposal {
   display: none;
 }
 
@@ -323,6 +325,16 @@
 @page plan {
   size: A4 landscape;
   margin: 10mm;
+}
+
+@page report {
+  size: A4 portrait;
+  margin: 16mm 15mm;
+}
+
+@page proposal {
+  size: A4 portrait;
+  margin: 15mm;
 }
 
 @media print {
@@ -343,8 +355,25 @@
 
   /* Quadro (padrão/Ctrl+P): só a folha do quadro, filha direta da
      shell; o conteúdo da tela fica fora. */
-  body:not([data-print="plan"]) .shell > *:not(.print-board) {
+  body:not([data-print="plan"]):not([data-print="report"]):not([data-print="proposal"]) .shell > *:not(.print-board) {
     display: none !important;
+  }
+
+  /* Relatório técnico e guia de proposta: folhas A4 retrato
+     renderizadas em portal direto no body; o app inteiro sai. */
+  body[data-print="report"] .shell,
+  body[data-print="proposal"] .shell {
+    display: none !important;
+  }
+
+  body[data-print="report"] .print-report {
+    display: block;
+    page: report;
+  }
+
+  body[data-print="proposal"] .print-proposal {
+    display: block;
+    page: proposal;
   }
 
   /* Planejamento: a folha vive dentro da agenda, dentro do conteúdo;
@@ -376,7 +405,7 @@
     print-color-adjust: exact;
   }
 
-  body:not([data-print="plan"]) .print-board {
+  body:not([data-print="plan"]):not([data-print="report"]):not([data-print="proposal"]) .print-board {
     display: block;
   }
 
@@ -697,4 +726,181 @@
     color: #666;
   }
 
+
+  /* ----- Relatório técnico e guia de proposta (A4 retrato) ----- */
+  .doc-sheet {
+    color: #111;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .doc-head {
+    border-bottom: 3px solid var(--alarm);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .doc-head h1 {
+    font-size: 19pt;
+    margin: 0;
+    letter-spacing: 0.02em;
+    color: var(--brand);
+  }
+
+  .doc-head .doc-company {
+    text-align: right;
+    font-size: 9pt;
+    color: #444;
+    line-height: 1.45;
+  }
+
+  .doc-head .doc-company strong {
+    color: var(--brand);
+    font-size: 10pt;
+  }
+
+  .doc h2 {
+    font-size: 12.5pt;
+    color: var(--brand);
+    border-bottom: 1.5px solid var(--line);
+    padding-bottom: 3px;
+    margin: 18px 0 8px;
+    break-after: avoid;
+  }
+
+  .doc h3 {
+    font-size: 11pt;
+    color: var(--brand);
+    margin: 14px 0 5px;
+    break-after: avoid;
+  }
+
+  .doc p {
+    margin: 0 0 7px;
+    text-align: justify;
+    overflow-wrap: anywhere;
+  }
+
+  .doc ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+  }
+
+  .doc li {
+    margin-bottom: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px;
+    font-size: 9.5pt;
+  }
+
+  .doc-table th,
+  .doc-table td {
+    border: 1px solid #c9d3dc;
+    padding: 5px 7px;
+    vertical-align: top;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-table th {
+    background: var(--brand);
+    color: #fff;
+    font-size: 9pt;
+  }
+
+  .doc-table tr {
+    break-inside: avoid;
+  }
+
+  .doc-kv {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px;
+    font-size: 10pt;
+  }
+
+  .doc-kv th,
+  .doc-kv td {
+    border: 1px solid #c9d3dc;
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-kv th {
+    width: 30%;
+    background: #eef1f4;
+    color: var(--brand);
+  }
+
+  .doc-nc {
+    break-inside: avoid;
+    border: 1px solid #c9d3dc;
+    border-left: 4px solid var(--alarm);
+    border-radius: 6px;
+    padding: 8px 11px;
+    margin: 0 0 10px;
+  }
+
+  .doc-nc.nao-restritiva {
+    border-left-color: #e8a13a;
+  }
+
+  .doc-nc h3 {
+    margin-top: 0;
+  }
+
+  .doc-summary {
+    border: 1px solid #c9d3dc;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    break-inside: avoid;
+  }
+
+  .doc-summary ol {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .doc-sign {
+    margin-top: 34px;
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    break-inside: avoid;
+  }
+
+  .doc-sign .doc-sign-box {
+    flex: 1;
+    border-top: 1.5px solid #333;
+    padding-top: 5px;
+    font-size: 9.5pt;
+    color: #333;
+  }
+
+  .doc-foot {
+    margin-top: 22px;
+    border-top: 1.5px solid #bbb;
+    padding-top: 6px;
+    font-size: 8.5pt;
+    color: #555;
+  }
+
+  .doc-priority {
+    font-weight: 700;
+    color: var(--alarm);
+  }
 }

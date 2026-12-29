@@ -13,13 +13,23 @@ import {
   unitWhatsappMessage,
   whatsappShareUrl,
 } from "@/lib/routes";
-import type { Unit } from "@/lib/types";
+import {
+  compareNcPriority,
+  NC_CLASSIFICATION_LABEL,
+  NC_STATUS_LABEL,
+  NC_SYSTEM_LABEL,
+  ncIsOpen,
+} from "@/lib/nc";
+import type { Nonconformity, Unit } from "@/lib/types";
 
 interface Props {
   unit: Unit;
   groups: string[];
+  /** NCs desta unidade (rastreio). */
+  ncs: Nonconformity[];
   onClose: () => void;
   onChanged: (message: string) => Promise<void>;
+  onOpenNcs: () => void;
 }
 
 function todayIso(): string {
@@ -39,7 +49,7 @@ function rtDueSuggestion(visitDateIso: string): string {
   return `${base.getFullYear()}-${month}-${day}`;
 }
 
-export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
+export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }: Props) {
   const [editing, setEditing] = useState(false);
   const [visitDate, setVisitDate] = useState(todayIso());
   const [visitNotes, setVisitNotes] = useState("");
@@ -54,6 +64,8 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
   const last = lastVisitDate(unit);
   const due = nextDueDate(unit);
   const open = openPendencies(unit);
+  const sortedNcs = [...ncs].sort(compareNcPriority);
+  const openNcs = sortedNcs.filter(ncIsOpen);
 
   async function run(action: () => Promise<void>, message: string) {
     setBusy(true);
@@ -236,6 +248,42 @@ export function UnitDetail({ unit, groups, onClose, onChanged }: Props) {
             {busy ? "Salvando…" : "Confirmar visita"}
           </button>
         </form>
+
+        <h3 className="mt-[22px] mb-2.5 border-t border-line pt-4 text-base font-bold text-brand">
+          Não conformidades{openNcs.length ? ` (${openNcs.length} em aberto)` : ""}
+        </h3>
+        {sortedNcs.length === 0 ? (
+          <p className="my-4 px-0 py-2 text-center text-muted">
+            Nenhuma não conformidade registrada nesta unidade.
+          </p>
+        ) : (
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {sortedNcs.map((nc) => (
+              <li key={nc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-line px-3 py-2.5 [&>*]:min-w-0">
+                <div className="min-w-0 flex-[1_1_220px] [overflow-wrap:anywhere]">
+                  <div>
+                    <strong>{nc.code}</strong> — {nc.title}
+                  </div>
+                  <div className="text-[0.86rem] text-muted">
+                    {NC_SYSTEM_LABEL[nc.system]} · identificada em {formatDate(nc.identifiedDate)}
+                    {nc.recurring ? " · mantida da vistoria anterior" : ""}
+                  </div>
+                </div>
+                <span className={`badge ${nc.classification === "restritiva" ? "badge-danger" : "badge-warn"}`}>
+                  {NC_CLASSIFICATION_LABEL[nc.classification]}
+                </span>
+                <span className={`badge ${ncIsOpen(nc) ? "badge-warn" : "badge-ok"}`}>
+                  {NC_STATUS_LABEL[nc.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-3">
+          <button className="btn" type="button" onClick={onOpenNcs}>
+            Abrir rastreio de NCs, relatório e proposta
+          </button>
+        </div>
 
         <h3 className="mt-[22px] mb-2.5 border-t border-line pt-4 text-base font-bold text-brand">Pendências{open.length ? ` (${open.length} aberta${open.length > 1 ? "s" : ""})` : ""}</h3>
         {unit.pendencies.length === 0 ? (

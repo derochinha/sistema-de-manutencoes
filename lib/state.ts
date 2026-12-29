@@ -1,5 +1,13 @@
 import { query } from "./db";
-import type { Pendency, Unit, Visit } from "./types";
+import type {
+  CorrectiveProposal,
+  Nonconformity,
+  Pendency,
+  ProposalItem,
+  TechnicalReport,
+  Unit,
+  Visit,
+} from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -95,5 +103,126 @@ export async function loadUnits(): Promise<Unit[]> {
     heavy: Boolean(row.heavy),
     visits: visitsByUnit.get(row.id as number) ?? [],
     pendencies: pendenciesByUnit.get(row.id as number) ?? [],
+  }));
+}
+
+export async function loadNonconformities(): Promise<Nonconformity[]> {
+  const rows = (await query(
+    `SELECT n.*, u.name AS created_by_name
+       FROM nonconformities n
+       LEFT JOIN users u ON u.id = n.created_by
+      ORDER BY n.unit_id ASC, n.system ASC, n.code_number ASC`,
+  )) as Row[];
+  return rows.map((row) => ({
+    id: row.id as number,
+    unitId: row.unit_id as number,
+    visitId: (row.visit_id as number | null) ?? null,
+    code: `NC-${String(row.code_number as number).padStart(2, "0")}`,
+    codeNumber: row.code_number as number,
+    system: row.system as Nonconformity["system"],
+    classification: row.classification as Nonconformity["classification"],
+    title: row.title as string,
+    description: row.description as string,
+    impact: (row.impact as string | null) ?? null,
+    norms: (row.norms as string | null) ?? null,
+    recommendation: (row.recommendation as string | null) ?? null,
+    materials: (row.materials as string | null) ?? null,
+    location: (row.location as string | null) ?? null,
+    owner: (row.owner as string | null) ?? null,
+    status: row.status as Nonconformity["status"],
+    identifiedDate: toDateOnly(row.identified_date),
+    targetDate: row.target_date ? toDateOnly(row.target_date) : null,
+    correctedDate: row.corrected_date ? toDateOnly(row.corrected_date) : null,
+    recurring: Boolean(row.recurring),
+    source: (row.source as string | null) ?? null,
+    shutdownRequired: Boolean(row.shutdown_required),
+    retestRequired: Boolean(row.retest_required),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+    createdByName: (row.created_by_name as string | null) ?? null,
+  }));
+}
+
+export async function loadReports(): Promise<TechnicalReport[]> {
+  const [rows, links] = await Promise.all([
+    query(
+      `SELECT r.*, u.name AS created_by_name
+         FROM technical_reports r
+         LEFT JOIN users u ON u.id = r.created_by
+        ORDER BY r.report_date DESC, r.id DESC`,
+    ),
+    query("SELECT report_id, nc_id FROM report_ncs ORDER BY nc_id ASC"),
+  ]);
+  const ncByReport = new Map<number, number[]>();
+  for (const link of links as Row[]) {
+    const list = ncByReport.get(link.report_id as number) ?? [];
+    list.push(link.nc_id as number);
+    ncByReport.set(link.report_id as number, list);
+  }
+  return (rows as Row[]).map((row) => ({
+    id: row.id as number,
+    unitId: row.unit_id as number,
+    visitId: (row.visit_id as number | null) ?? null,
+    system: row.system as TechnicalReport["system"],
+    status: row.status as TechnicalReport["status"],
+    reportDate: toDateOnly(row.report_date),
+    authorName: (row.author_name as string | null) ?? null,
+    classification: (row.classification as string | null) ?? null,
+    introduction: row.introduction as string,
+    objective: row.objective as string,
+    norms: row.norms as string,
+    procedures: row.procedures as string,
+    considerations: row.considerations as string,
+    conclusion: row.conclusion as string,
+    certifications: row.certifications as string,
+    ncIds: ncByReport.get(row.id as number) ?? [],
+    sentAt: row.sent_at ? toIso(row.sent_at) : null,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+    createdByName: (row.created_by_name as string | null) ?? null,
+  }));
+}
+
+export async function loadProposals(): Promise<CorrectiveProposal[]> {
+  const [rows, itemRows] = await Promise.all([
+    query(
+      `SELECT p.*, u.name AS created_by_name
+         FROM corrective_proposals p
+         LEFT JOIN users u ON u.id = p.created_by
+        ORDER BY p.created_at DESC, p.id DESC`,
+    ),
+    query("SELECT * FROM proposal_items ORDER BY proposal_id ASC, sequence ASC, id ASC"),
+  ]);
+  const itemsByProposal = new Map<number, ProposalItem[]>();
+  for (const row of itemRows as Row[]) {
+    const item: ProposalItem = {
+      ncId: row.nc_id as number,
+      sequence: row.sequence as number,
+      scope: row.scope as string,
+      materials: (row.materials as string | null) ?? null,
+      shutdownRequired: Boolean(row.shutdown_required),
+      retestRequired: Boolean(row.retest_required),
+      laborPrice: (row.labor_price as string | null) ?? null,
+      materialsPrice: (row.materials_price as string | null) ?? null,
+      deadline: (row.deadline as string | null) ?? null,
+    };
+    const list = itemsByProposal.get(row.proposal_id as number) ?? [];
+    list.push(item);
+    itemsByProposal.set(row.proposal_id as number, list);
+  }
+  return (rows as Row[]).map((row) => ({
+    id: row.id as number,
+    unitId: (row.unit_id as number | null) ?? null,
+    client: (row.client as CorrectiveProposal["client"]) ?? null,
+    title: row.title as string,
+    status: row.status as CorrectiveProposal["status"],
+    notes: (row.notes as string | null) ?? null,
+    laborPrice: (row.labor_price as string | null) ?? null,
+    materialsPrice: (row.materials_price as string | null) ?? null,
+    deadline: (row.deadline as string | null) ?? null,
+    items: itemsByProposal.get(row.id as number) ?? [],
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+    createdByName: (row.created_by_name as string | null) ?? null,
   }));
 }

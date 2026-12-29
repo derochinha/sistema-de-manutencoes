@@ -12,6 +12,7 @@ import {
   WORK_HOURS,
   type PeriodSchedule,
 } from "@/lib/schedule";
+import { workdaysOfFirstTwoWeeks } from "@/lib/agenda";
 import { buildCalendarEvents, googleCalendarUrl } from "@/lib/calendar";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
@@ -61,16 +62,12 @@ const STATUS_WORD: Record<AgendaItem["status"], string> = {
   atrasada: "atrasada",
 };
 
-/** Nome curto para a prévia no calendário: sem prefixo comum
- * (remove prefixos comuns, mantém números). */
+/** Nome curto para a prévia no calendário: remove prefixos comuns,
+ * mantém números. */
 function shortUnitName(name: string): string {
   const cleaned = name
-    .replace(/^IHP\s+/i, "")
-    .replace(/^ECOAR\s+/i, "")
+    .replace(/^Unidade\s+/i, "")
     .replace(/\s*\([^)]*\)\s*$/, "")
-    .replace(/^Padre\s+/i, "Pe. ")
-    .replace(/^Santo\s+/i, "Sto. ")
-    .replace(/\s+Patologia$/i, "")
     .trim();
   return cleaned || name;
 }
@@ -263,10 +260,10 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     return map;
   }, [items, units, available]);
 
-  const outsideFirstWeek = useMemo(
-    () => (items ?? []).filter((i) => Number(i.plannedDate.slice(8, 10)) > 7).length,
-    [items],
-  );
+  const outsideWindow = useMemo(() => {
+    const window = new Set(workdaysOfFirstTwoWeeks(year, month));
+    return (items ?? []).filter((i) => !window.has(i.plannedDate)).length;
+  }, [items, year, month]);
 
   const calendarCells = useMemo(() => {
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
@@ -386,7 +383,6 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     }
     void doGenerate();
   }
-
 
   return (
     <section aria-label="Agenda mensal" className="min-w-0">
@@ -513,8 +509,8 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                       `${day.slice(8, 10)}/${day.slice(5, 7)}: ${load.units} unidades, ≈${Math.round(load.minutes / 60)}h`,
                   )
                   .join(" · ")}
-            {outsideFirstWeek > 0 &&
-              `. ${outsideFirstWeek} unidade${outsideFirstWeek > 1 ? "s" : ""} fora da primeira semana (transbordo mínimo ou item manual)`}
+            {outsideWindow > 0 &&
+              `. ${outsideWindow} unidade${outsideWindow > 1 ? "s" : ""} fora da janela das duas primeiras semanas (transbordo mínimo ou item manual)`}
             . Visitas em horário comercial: expediente{" "}
             {formatClock(WORK_HOURS.workdayStart)}–
             {formatClock(WORK_HOURS.workdayEnd)}, atendimentos a partir das{" "}
@@ -555,9 +551,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         <details className="mt-1 mb-4 text-muted text-[0.9rem]">
           <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2 [overflow-wrap:anywhere]">Como o planejamento automático funciona</summary>
           <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
-            <li>As manutenções são <strong>concentradas na primeira semana do mês (primeiros 5 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5), só em dias úteis (seg–sex) fora dos feriados nacionais. Nem sempre cabe tudo na primeira semana: se ela tiver poucos dias úteis ou a carga não couber, transborda o mínimo para os dias úteis imediatamente seguintes (nunca depois do dia 15) e a tela avisa quantas unidades ficaram fora e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
+            <li>As manutenções acontecem <strong>entre a primeira e a segunda semana do mês (primeiros 10 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5) e preferindo os dias mais cedo, só em dias úteis (seg–sex) fora dos feriados nacionais. O transbordo permitido é até o fim da segunda semana, nunca depois do dia 15, e a tela avisa quantas unidades ficaram fora da janela e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
             <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês.</li>
-            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo; com 1, os dias se espalham mais e pode transbordar da primeira semana.</li>
+            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo; com 1, os dias se espalham mais dentro da janela das duas primeiras semanas.</li>
             <li>Se a capacidade não couber, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de estourar o horário comercial.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
             <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 120 min para as unidades pesadas — as unidades marcadas como pesadas no cadastro —, 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
@@ -956,6 +952,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           </div>
         </div>
       )}
+
       {confirmGenerate && (
         <div
           className="fixed inset-0 bg-[rgba(24,26,30,0.58)] z-40 grid items-end justify-items-center min-[720px]:place-items-center min-[720px]:p-6"

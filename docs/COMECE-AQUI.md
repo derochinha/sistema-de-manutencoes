@@ -44,7 +44,7 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
    GPS, assinaturas) fica na ferramenta oficial de execução da
    empresa; este sistema planeja e controla, sem duplicar.
 2. **Relatórios de alarme e de casa de bombas sempre separados.**
-3. **Agenda na primeira semana do mês**, ~4 unidades/dia,
+3. **Agenda entre a primeira e a segunda semana do mês** (primeiros 10 dias úteis), ~4 unidades/dia,
    capacidade só como número de colaboradores (sem nomes).
 4. **Horário comercial**: visitas entre 8h e 16h24, almoço
    12h–13h; o automático nunca agenda fora disso.
@@ -81,7 +81,7 @@ CHANGELOG.md; confira o carimbo de versão; e me reporte o estado
 atual, as regras vigentes e as pendências. Regras que não se
 revertem sem aprovação: escopo de gestão (execução de campo é de
 outra ferramenta), relatórios de alarme e bombas separados, agenda
-na primeira semana ~4 unidades/dia sem nomes, visitas entre 8h e
+entre a primeira e a segunda semana ~4 unidades/dia sem nomes, visitas entre 8h e
 16h24 com almoço, unidades pesadas em dias leves, mapa Leaflet +
 OpenStreetMap gratuito, nunca apagar registros. A cada mudança,
 atualize HANDOFF, CHANGELOG e o carimbo de versão.

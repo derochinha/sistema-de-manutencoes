@@ -60,6 +60,7 @@ export interface Unit {
   /** Coordenadas para o mapa impresso (opcionais). */
   lat: number | null;
   lng: number | null;
+  /** Unidade pesada: muitos dispositivos, visita mais demorada. */
   heavy: boolean;
   visits: Visit[];
   pendencies: Pendency[];
@@ -84,9 +85,132 @@ export interface AgendaItem {
   createdByName: string | null;
 }
 
+/* ------------------------------------------------------------------ */
+/* Não conformidades, relatórios técnicos e propostas corretivas       */
+/* ------------------------------------------------------------------ */
+
+/** Sistema da NC/relatório. Relatórios de bombas e de alarme são
+ *  sempre separados — nunca combinados num documento único. */
+export type NcSystem = "bombas" | "alarme";
+
+export type NcClassification = "restritiva" | "nao-restritiva";
+
+export type NcStatus =
+  | "aberta"
+  | "em-proposta"
+  | "proposta-enviada"
+  | "aprovada"
+  | "corrigida"
+  | "fechada"
+  | "reaberta";
+
+export interface Nonconformity {
+  id: number;
+  unitId: number;
+  visitId: number | null;
+  /** Código sequencial por unidade + sistema: NC-01, NC-02… */
+  code: string;
+  codeNumber: number;
+  system: NcSystem;
+  classification: NcClassification;
+  title: string;
+  description: string;
+  impact: string | null;
+  /** Normas de referência (texto livre, ex.: "NBR 13714; IT 17 CBMMG"). */
+  norms: string | null;
+  /** Recomendação / ação corretiva (o "como" do 5W2H). */
+  recommendation: string | null;
+  /** Materiais necessários / necessidade de compra. */
+  materials: string | null;
+  /** Onde (5W2H): ex.: Painel, Casa de Bombas, Recalque. */
+  location: string | null;
+  /** Quem (5W2H) / responsável interno — opcional, sem obrigar nomes. */
+  owner: string | null;
+  status: NcStatus;
+  /** Datas AAAA-MM-DD. */
+  identifiedDate: string;
+  targetDate: string | null;
+  correctedDate: string | null;
+  /** Mantida em relação à vistoria anterior. */
+  recurring: boolean;
+  /** Origem do registro (relatório, vistoria, cadastro manual…). */
+  source: string | null;
+  /** Correção exige desligamento do sistema. */
+  shutdownRequired: boolean;
+  /** Correção exige reteste para fechar. */
+  retestRequired: boolean;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string | null;
+}
+
+export type ReportStatus = "rascunho" | "enviado";
+
+export interface TechnicalReport {
+  id: number;
+  unitId: number;
+  visitId: number | null;
+  system: NcSystem;
+  status: ReportStatus;
+  /** Data do relatório AAAA-MM-DD. */
+  reportDate: string;
+  authorName: string | null;
+  /** Classificação da situação na conclusão (ex.: SITUAÇÃO CRÍTICA). */
+  classification: string | null;
+  introduction: string;
+  objective: string;
+  norms: string;
+  procedures: string;
+  considerations: string;
+  conclusion: string;
+  certifications: string;
+  /** NCs incluídas no relatório. */
+  ncIds: number[];
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string | null;
+}
+
+export type ProposalStatus = "rascunho" | "enviada" | "aprovada" | "recusada";
+
+export interface ProposalItem {
+  ncId: number;
+  sequence: number;
+  /** Escopo corretivo (o quê/como), editável a partir da NC. */
+  scope: string;
+  materials: string | null;
+  shutdownRequired: boolean;
+  retestRequired: boolean;
+  /** Precificação posterior (texto livre; sem valores inventados). */
+  laborPrice: string | null;
+  materialsPrice: string | null;
+  deadline: string | null;
+}
+
+export interface CorrectiveProposal {
+  id: number;
+  /** Unidade da proposta; null = proposta por cliente (várias unidades). */
+  unitId: number | null;
+  client: ClientKind | null;
+  title: string;
+  status: ProposalStatus;
+  notes: string | null;
+  laborPrice: string | null;
+  materialsPrice: string | null;
+  deadline: string | null;
+  items: ProposalItem[];
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string | null;
+}
+
 export interface AppState {
   user: User;
   units: Unit[];
+  nonconformities: Nonconformity[];
+  reports: TechnicalReport[];
+  proposals: CorrectiveProposal[];
 }
 
 export interface AuthStatus {

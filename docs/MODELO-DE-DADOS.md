@@ -20,7 +20,7 @@ migrações) e `lib/types.ts`.
 |---|---|---|
 | id | SERIAL PK | |
 | name | TEXT | ex.: nome da unidade/cliente |
-| client | TEXT | `rede-a` ou `rede-b` |
+| client | TEXT | `pardini` ou `jumper` (= "Outros clientes" na tela) |
 | legal_name, cnpj | TEXT null | razão social/CNPJ quando conhecidos |
 | address, city | TEXT | endereço da visita |
 | route_group | TEXT | agrupamento de rota (uma ida) |
@@ -83,6 +83,35 @@ sem visita.
 - Marcadores de seed/backfill já executados (ex.:
   `agenda_seed_2027_01_v2`, `service_types_2026_12_28_v2`).
 
+### `nonconformities` (não conformidades)
+- `unit_id` (FK units), `visit_id` (FK visits, opcional).
+- `code` (NC-01…; único por `unit_id`+`system`), `system`
+  (`bombas|alarme` — relatórios sempre separados), `classification`
+  (`restritiva|nao-restritiva`), `status` (`aberta|em-proposta|
+  proposta-enviada|aprovada|corrigida|fechada|reaberta`).
+- `title`, `description`, `impact`, `norms`, `recommendation`,
+  `materials` (compra), `location` (onde), `owner` (quem, opcional).
+- `identified_date`, `due_date` (prazo alvo), `corrected_date`,
+  `recurring` (mantida da vistoria anterior), `source`,
+  `shutdown_required`, `retest_required`.
+
+### `technical_reports` + `report_ncs` (relatórios do RT)
+- `unit_id`, `visit_id` opcional, `system`, `report_date`, `author`,
+  `status` (`rascunho|enviado`), `sent_at`.
+- Textos editáveis: `introduction`, `objective`, `norms`,
+  `procedures`, `considerations`, `conclusion`, `classification`
+  (classificação da situação), `certifications`.
+- `report_ncs` liga o relatório às NCs incluídas (mesma unidade e
+  sistema — validado na API). Marcar enviado atualiza o RT da visita.
+
+### `corrective_proposals` + `proposal_items` (guia de proposta)
+- Abrangência: `scope` (`unit|client`), `unit_id` ou `client`,
+  `title`, `status` (`rascunho|em-proposta|enviada`), `notes`.
+- Precificação em branco: `labor_price`, `materials_price`,
+  `deadline` (texto) — nunca inventada.
+- `proposal_items`: `nc_id` (opcional), `seq` (sequência sugerida),
+  `title`, `scope_text` (o quê/como), `materials`, `unit_price`.
+
 ### `collaborators` (dormente)
 Tabela antiga de colaboradores nomeados. A decisão atual é capacidade
 **sem nomes**; a tabela e `agenda_items.collaborator_id` ficam no banco
@@ -96,10 +125,14 @@ users 1─N visits / pendencies / agenda_items (created_by)
 units 1─N visits 1─N pendencies (visit_id opcional)
 units 1─N pendencies
 units 1─N agenda_items
+units 1─N nonconformities (visit_id opcional)
+units 1─N technical_reports N─N nonconformities (report_ncs)
+corrective_proposals 1─N proposal_items N─1 nonconformities
 ```
 
 Índices: `agenda_items(planned_date)`, `visits(unit_id, visit_date DESC)`,
-`pendencies(unit_id, status)`.
+`pendencies(unit_id, status)`, `nonconformities(unit_id, status)`,
+`technical_reports(unit_id, report_date DESC)`.
 
 ## Migrações e seed (idempotentes)
 
@@ -112,7 +145,8 @@ por processo, sob advisory lock, e garante tudo com
    `lib/seed.ts` (com `sort_order` = ordem da lista).
 3. **Backfills** marcados em `app_meta` (rodam uma única vez): coordenadas
    por nome onde vazias; tipos de serviço onde vazios/labels antigos;
-   planejamento inicial de janeiro/2027 (v2, primeira quinzena).
+   planejamento de janeiro/2027 (v2–v6); NCs de exemplo fictícias
+   (`nc_exemplo_v1`, `ON CONFLICT DO NOTHING`).
 
 Regra para evoluir: toda mudança de schema entra como passo idempotente
 novo em `ensureDb()`; nunca apague nem renomeie coluna com dados reais
@@ -121,7 +155,9 @@ sem migração explícita e backup/exportação antes.
 ## Exportação
 
 `GET /api/export` (admin) devolve JSON com `units`, `visits`,
-`pendencies`, `agendaItems`, `users` (sem `password_hash`) e
+`pendencies`, `agendaItems`, `nonconformities`, `technicalReports`,
+`reportNcs`, `correctiveProposals`, `proposalItems`, `users`
+(sem `password_hash`) e
 `settings.availableCollaborators`. `GET /api/export?format=csv` devolve
 CSV das unidades. É o formato de integração/portabilidade — ver
 `docs/API.md`.

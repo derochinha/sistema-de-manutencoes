@@ -6,14 +6,32 @@ import { query } from "./db";
  * Nunca inclui senhas nem hashes de usuários.
  */
 export async function loadExport() {
-  const [units, visits, pendencies, agendaItems, users, available] =
-    await Promise.all([
+  const [
+    units,
+    visits,
+    pendencies,
+    agendaItems,
+    nonconformities,
+    technicalReports,
+    reportNcs,
+    correctiveProposals,
+    proposalItems,
+    users,
+    available,
+  ] = await Promise.all([
       query("SELECT * FROM units ORDER BY sort_order ASC, id ASC"),
       query("SELECT * FROM visits ORDER BY visit_date ASC, id ASC"),
       query("SELECT * FROM pendencies ORDER BY created_at ASC, id ASC"),
       query(
         "SELECT * FROM agenda_items ORDER BY planned_date ASC, id ASC",
       ),
+      query(
+        "SELECT * FROM nonconformities ORDER BY unit_id ASC, system ASC, code_number ASC",
+      ),
+      query("SELECT * FROM technical_reports ORDER BY report_date ASC, id ASC"),
+      query("SELECT * FROM report_ncs ORDER BY report_id ASC, nc_id ASC"),
+      query("SELECT * FROM corrective_proposals ORDER BY created_at ASC, id ASC"),
+      query("SELECT * FROM proposal_items ORDER BY proposal_id ASC, sequence ASC"),
       query(
         "SELECT id, name, email, is_admin, created_at FROM users ORDER BY id ASC",
       ),
@@ -28,6 +46,11 @@ export async function loadExport() {
     visits,
     pendencies,
     agendaItems,
+    nonconformities,
+    technicalReports,
+    reportNcs,
+    correctiveProposals,
+    proposalItems,
     users,
   };
 }

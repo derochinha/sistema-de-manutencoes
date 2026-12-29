@@ -2,17 +2,18 @@
  * Planejamento mensal automático da agenda de manutenções.
  *
  * Regras (resumidas também na tela da agenda):
- * - CONCENTRAR NA PRIMEIRA SEMANA do mês (primeiros 5 dias úteis —
- *   ex.: janeiro/2027, com 01/01 feriado numa sexta, é 04–08/01),
- *   mirando cerca de
- *   4 unidades por dia no total (meta de equilíbrio, não teto rígido:
- *   alguns dias terão 5). Só dias úteis (seg–sex) fora dos feriados
- *   nacionais. Se a primeira semana tiver poucos dias úteis ou a carga
- *   não couber nela (horário comercial é restrição dura), transborda o
- *   mínimo necessário para os dias úteis imediatamente seguintes —
- *   nunca depois do dia 15 — e o aviso diz quantas unidades ficaram
- *   fora da primeira semana e por quê. Edição manual continua livre
- *   para qualquer dia (exceções se resolvem editando).
+ * - CONCENTRAR ENTRE A PRIMEIRA E A SEGUNDA SEMANA do mês (primeiros
+ *   10 dias úteis como janela de concentração; ex.: janeiro/2027,
+ *   com 01/01 feriado numa sexta, a janela é 04–15/01), mirando cerca
+ *   de 4 unidades por dia no total (meta de equilíbrio, não teto
+ *   rígido: alguns dias terão 5) e preferindo os dias mais cedo — na
+ *   prática continua cabendo na primeira semana na maioria dos
+ *   meses. Só dias úteis (seg–sex) fora dos feriados nacionais. O
+ *   transbordo permitido é até o fim da segunda semana, nunca depois
+ *   do dia 15; se nem assim couber (horário comercial é restrição
+ *   dura), o aviso diz quantas unidades ficaram fora da janela e por
+ *   quê. Edição manual continua livre para qualquer dia (exceções se
+ *   resolvem editando).
  * - Todas as paradas de um agrupamento na mesma data e período, na ordem
  *   cadastrada (uma ida só).
  * - O nº de colaboradores é só um PARÂMETRO DE CAPACIDADE (sem nomes):
@@ -45,7 +46,7 @@
  *   12:00–13:00 sem atendimento. Manhã começa às 08:00; tarde às
  *   13:00 ou quando a manhã estimada terminar. Nenhum período
  *   automático termina depois das 16:24: se a carga não couber na
- *   primeira semana, redistribui para o dia útil seguinte antes de
+ *   janela, redistribui para o dia útil seguinte antes de
  *   estourar o horário; se não couber em nenhum dia até o dia 15, o
  *   agrupamento fica fora do automático e o aviso na tela diz o
  *   porquê (edição manual continua livre, com alerta visual quando
@@ -107,7 +108,7 @@ export interface PlanOptions {
 
 export interface PlanResult {
   items: PlannedItem[];
-  /** Aviso de transbordo da primeira semana / capacidade / horário. */
+  /** Aviso de transbordo da janela / capacidade / horário. */
   warning: string | null;
   /** Agrupamentos colocados acima da capacidade estimada. */
   overflowGroups: number;
@@ -116,8 +117,12 @@ export interface PlanResult {
   unscheduledGroups: string[];
   /** Unidades planejadas na primeira semana (primeiros 5 dias úteis). */
   firstWeekUnits: number;
-  /** Unidades que transbordaram para depois da primeira semana. */
+  /** Unidades depois da primeira semana (ainda na janela, em geral). */
   outsideFirstWeekUnits: number;
+  /** Unidades dentro da janela das duas primeiras semanas (10 dias úteis). */
+  windowUnits: number;
+  /** Unidades fora da janela das duas primeiras semanas. */
+  outsideWindowUnits: number;
 }
 
 export const DEFAULT_SERVICE_MINUTES = 40;
@@ -223,16 +228,26 @@ function workdaysUntil(year: number, month: number, lastDay: number): string[] {
  * Dias úteis da PRIMEIRA SEMANA do mês: os primeiros 5 dias úteis
  * (seg–sex, sem feriado nacional) — a primeira semana de trabalho.
  * Ex.: janeiro/2027 começa com feriado na sexta 01/01, então a
- * primeira semana é 04–08/01. É o alvo principal do planejamento.
+ * primeira semana é 04–08/01.
  */
 export function workdaysOfFirstWeek(year: number, month: number): string[] {
   return workdaysUntil(year, month, 15).slice(0, 5);
 }
 
 /**
- * Dias úteis até o dia 15: janela máxima do automático. A primeira
- * semana é o alvo; o transbordo mínimo usa os dias seguintes desta
- * lista, nunca depois do dia 15.
+ * Janela de concentração: as duas primeiras semanas do mês, ou seja,
+ * os primeiros 10 dias úteis (limitados ao dia 15). As manutenções
+ * devem ocorrer entre a primeira e a segunda semana.
+ */
+export function workdaysOfFirstTwoWeeks(year: number, month: number): string[] {
+  return workdaysUntil(year, month, 15).slice(0, 10);
+}
+
+/**
+ * Dias úteis até o dia 15: janela máxima do automático. A
+ * concentração mira as duas primeiras semanas (10 dias úteis); o
+ * transbordo mínimo usa os dias seguintes desta lista, nunca depois
+ * do dia 15.
  */
 export function workdaysOfFirstFortnight(year: number, month: number): string[] {
   return workdaysUntil(year, month, 15);
@@ -345,14 +360,18 @@ export function planMonth(
       unscheduledGroups: [],
       firstWeekUnits: 0,
       outsideFirstWeekUnits: 0,
+      windowUnits: 0,
+      outsideWindowUnits: 0,
     };
   }
 
-  // Alvo: primeira semana (dias 1–7), ~4 unidades/dia. Janela máxima
+  // Alvo: entre a primeira e a segunda semana (10 dias úteis),
+  // ~4 unidades/dia, preferindo os dias mais cedo. Janela máxima
   // do automático: dias úteis até o dia 15, para o transbordo mínimo.
   // No mês corrente, nunca no passado.
   const isCurrentMonth = todayIso.slice(0, 7) === `${year}-${pad(month)}`;
   const firstWeekDaySet = new Set(workdaysOfFirstWeek(year, month));
+  const windowDaySet = new Set(workdaysOfFirstTwoWeeks(year, month));
   let days = workdaysOfFirstFortnight(year, month);
   if (isCurrentMonth) days = days.filter((day) => day >= todayIso);
   if (days.length === 0) {
@@ -366,6 +385,8 @@ export function planMonth(
       unscheduledGroups: groups.map((g) => g.routeGroup),
       firstWeekUnits: 0,
       outsideFirstWeekUnits: 0,
+      windowUnits: 0,
+      outsideWindowUnits: 0,
     };
   }
 
@@ -409,7 +430,8 @@ export function planMonth(
   }
 
   // Atribuição gulosa do grupo mais pesado para o mais leve,
-  // concentrando na primeira semana com ~4 unidades/dia. Horário
+  // concentrando entre a primeira e a segunda semana com
+  // ~4 unidades/dia. Horário
   // comercial é restrição dura do automático: o período estimado
   // (carga dividida entre os colaboradores, manhã a partir das
   // 08:00, tarde a partir das 13:00 ou do fim da manhã, pulando o
@@ -486,8 +508,9 @@ export function planMonth(
         else if (dayGroups < groupsPerDayCap && routesOk) tier = 0;
         else if (routesOk) tier = 1;
         else tier = 2;
-        // Dentro do nível, nesta ordem de peso: ficar na primeira
-        // semana; não passar muito da meta de ~4 unidades/dia (5 é
+        // Dentro do nível, nesta ordem de peso: ficar na janela das
+        // duas primeiras semanas (preferindo a primeira); não passar
+        // muito da meta de ~4 unidades/dia (5 é
         // aceitável, 6+ só se transbordar for pior); dia de unidade
         // pesada mais leve e sem empilhar pesadas; período
         // preferido; dia com menos carga/unidades; dia mais cedo.
@@ -511,7 +534,7 @@ export function planMonth(
               : 0;
         const score =
           tier * 10_000_000 +
-          (firstWeekDaySet.has(date) ? 0 : 3_000_000) +
+          (windowDaySet.has(date) ? (firstWeekDaySet.has(date) ? 0 : 250_000) : 3_000_000) +
           excessPenalty +
           heavyPenalty +
           (period === preferred ? 0 : 100_000) +
@@ -562,20 +585,25 @@ export function planMonth(
   const overflowGroups = compactedGroups + unscheduledGroups.length;
   let firstWeekUnits = 0;
   let outsideFirstWeekUnits = 0;
+  let windowUnits = 0;
+  let outsideWindowUnits = 0;
   for (const group of groups) {
     const slot = assignment.get(group.routeGroup);
     if (!slot) continue;
     if (firstWeekDaySet.has(slot.date)) firstWeekUnits += group.units.length;
     else outsideFirstWeekUnits += group.units.length;
+    if (windowDaySet.has(slot.date)) windowUnits += group.units.length;
+    else outsideWindowUnits += group.units.length;
   }
   const warningParts: string[] = [];
-  if (outsideFirstWeekUnits > 0) {
-    const firstWeekWorkdays = days.filter((d) => firstWeekDaySet.has(d)).length;
+  if (outsideWindowUnits > 0) {
+    const windowWorkdays = days.filter((d) => windowDaySet.has(d)).length;
     warningParts.push(
-      `${outsideFirstWeekUnits} unidade${outsideFirstWeekUnits > 1 ? "s ficaram" : " ficou"} ` +
-        `fora da primeira semana (transbordo mínimo para os dias úteis ` +
-        `seguintes): a primeira semana tem ${firstWeekWorkdays} ` +
-        `${firstWeekWorkdays === 1 ? "dia útil" : "dias úteis"} e, com a meta de ` +
+      `${outsideWindowUnits} unidade${outsideWindowUnits > 1 ? "s ficaram" : " ficou"} ` +
+        `fora da janela das duas primeiras semanas (transbordo mínimo ` +
+        `para os dias úteis seguintes, nunca depois do dia 15): a ` +
+        `janela tem ${windowWorkdays} ` +
+        `${windowWorkdays === 1 ? "dia útil" : "dias úteis"} e, com a meta de ` +
         `~${TARGET_UNITS_PER_DAY} unidades/dia, as regras das unidades ` +
         "pesadas e o horário comercial (08:00–16:24), não coube tudo " +
         "nela sem estourar o dia. Edição manual continua livre.",
@@ -631,6 +659,8 @@ export function planMonth(
     unscheduledGroups,
     firstWeekUnits,
     outsideFirstWeekUnits,
+    windowUnits,
+    outsideWindowUnits,
   };
 }
 
@@ -725,6 +755,8 @@ export async function generatePlanInTx(
   unscheduledGroups: string[];
   firstWeekUnits: number;
   outsideFirstWeekUnits: number;
+  windowUnits: number;
+  outsideWindowUnits: number;
 }> {
   const [start, end] = monthRange(year, month);
   const manual = await client.query<{
@@ -826,5 +858,7 @@ export async function generatePlanInTx(
     unscheduledGroups: planned.unscheduledGroups,
     firstWeekUnits: planned.firstWeekUnits,
     outsideFirstWeekUnits: planned.outsideFirstWeekUnits,
+    windowUnits: planned.windowUnits,
+    outsideWindowUnits: planned.outsideWindowUnits,
   };
 }

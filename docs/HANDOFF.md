@@ -44,7 +44,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
   administrador; admin cria os demais usuários). Banco compartilhado:
   toda a equipe vê os mesmos dados.
 - Agenda mensal flexível e editável, com planejamento automático.
-  Janeiro/2027 já planejado na primeira semana (04–08/01).
+  Janeiro/2027 concentrado entre a primeira e a segunda semana (04–08/01).
 - Quadro de rotas imprimível (mapa com ruas (OpenStreetMap) + checklist) e folha de
   planejamento mensal imprimível.
 - Exportação de dados (JSON completo / CSV de unidades) para integração.
@@ -64,7 +64,13 @@ Postgres — ver `docs/ARQUITETURA.md`.
 ## Funcionalidades
 
 - Painel do mês (feitas/total, visitadas, faltam/vencidas, pendências,
-  relatórios do RT pendentes).
+  relatórios do RT pendentes com alerta de prazo, NCs restritivas).
+- **Não conformidades**: rastreio (código por unidade+sistema,
+  restritiva/não restritiva, ciclo até reteste ok, recorrência),
+  com NCs de exemplo fictícias.
+- **Relatório técnico** por unidade+sistema no modelo de exemplo
+  (NCs + 5W2H), A4 imprimível; **guia de proposta corretiva** das
+  NCs abertas (escopo, materiais, sequência, precificação em branco).
 - Lista por agrupamento de rota, filtro por cliente, busca.
 - Rota completa no Google Maps por agrupamento e por unidade; envio de
   rotas pelo WhatsApp; copiar link.
@@ -91,7 +97,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
    nacionais. Se não couber (poucos dias úteis, pesadas, horário
    comercial), transborda o mínimo para os dias úteis seguintes,
    nunca depois do dia 15, e o aviso diz quantas unidades ficaram
-   fora da primeira semana e por quê. Edição manual é livre para
+   fora da janela das duas primeiras semanas e por quê. Edição manual é livre para
    qualquer dia.
 
 2. **Capacidade sem nomes**: o nº de colaboradores é só um parâmetro

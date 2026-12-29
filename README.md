@@ -37,6 +37,10 @@ curva de aprendizado prejudicial às operações.
 
 ## O que ele faz
 
+- **Não conformidades, relatório e proposta**: rastreio de NCs
+  (restritiva/não restritiva, ciclo até reteste ok), relatório
+  técnico por unidade+sistema (A4, NCs + 5W2H) e guia de proposta
+  corretiva a partir das NCs abertas, com dados de exemplo.
 - **Painel do mês**: feitas/total, visitadas, faltam/vencidas,
   pendências abertas e relatórios do RT pendentes.
 - **Unidades agrupadas por rota**, com filtro por cliente, busca e
@@ -45,8 +49,8 @@ curva de aprendizado prejudicial às operações.
 - **Rotas no Google Maps** por agrupamento e por unidade, com envio
   pelo **WhatsApp** e cópia de link.
 - **Agenda mensal** flexível e editável, com planejamento automático:
-  - concentra as manutenções na **primeira semana do mês** (primeiros
-    5 dias úteis), mirando **~4 unidades/dia**;
+  - concentra as manutenções **entre a primeira e a segunda semana
+    do mês** (primeiros 10 dias úteis), mirando **~4 unidades/dia**;
   - **horário comercial/CLT**: visitas só dentro da janela do
     expediente, com almoço fora da conta — o automático nunca agenda
     fora do horário e mostra início/término estimados por período;

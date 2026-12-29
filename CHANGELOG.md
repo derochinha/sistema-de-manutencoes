@@ -5,6 +5,20 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-29
 
+- **Não conformidades, relatório técnico e guia de proposta
+  corretiva**: nova área "Não conformidades" com rastreio completo
+  (código por unidade+sistema, restritiva/não restritiva, ciclo até
+  reteste ok, recorrência, normas, materiais), confecção de
+  relatório por unidade+sistema no modelo de exemplo (A4
+  imprimível, NCs + 5W2H; enviar atualiza o controle do RT) e guia
+  de proposta a partir das NCs abertas (prioridade, escopo,
+  materiais, sequência, precificação em branco). NCs de exemplo
+  fictícias como carga inicial. Notificações internas de prazo do
+  RT e de NCs restritivas antigas. Agenda automática entre a
+  primeira e a segunda semana (primeiros 10 dias úteis).
+
+## 2026-12-29
+
 - **Regenerar a agenda confirma os ajustes manuais**: em vez de
   manter automaticamente o planejamento manual, o sistema agora
   pergunta. Ao clicar em "Gerar planejamento do mês" havendo itens

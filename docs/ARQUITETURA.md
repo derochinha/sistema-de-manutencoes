@@ -15,9 +15,26 @@ Atualizado em 2026-12-29. Ver também `docs/HANDOFF.md`.
   (`.btn`, `.badge`, `.field`, `.card`, `.segmented`) ficam em
   `@layer components` com `@apply`. As folhas de impressão
   (quadro A3 e planejamento A4, `body[data-print]`) seguem em CSS
-  comum dedicado no mesmo arquivo. Ícones em SVG inline. Visual leve; calendário da agenda com prévia
-  das unidades do dia; unidades pesadas (`heavy`) pesam mais na
-  carga da agenda automática.
+  comum dedicado no mesmo arquivo. Ícones em SVG inline. Visual leve (respiro, sombras/bordas suaves);
+  calendário da agenda com prévia das unidades do dia (chips com
+  status, "+N" no celular). Unidades pesadas (`heavy` no cadastro:
+  unidades marcadas como pesadas) pesam mais na carga da agenda automática.
+  Horário comercial das visitas em `lib/schedule.ts` (expediente
+  07:00–16:24, visitas 08:00–16:24, almoço 12:00–13:00 ajustável):
+  agenda e folha impressa mostram início/término estimados por
+  período e alertam término após 16:24; o automático concentra na
+  primeira semana (primeiros 5 dias úteis, ~4 unidades/dia) e
+  transborda o mínimo para os dias úteis seguintes — nunca depois
+  do dia 15 — antes de estourar o horário. Exportação para Google
+  Agenda em `lib/calendar.ts` (.ics do mês + link por rota, sem
+  OAuth; foto do mês, reimportar quando mudar). Regenerar o mês com
+  ajustes manuais pede confirmação (manter/descartar/cancelar; API
+  exige `manualMode`, 409 sem modo — nada manual é apagado sem
+  escolha explícita).
+  Layout no padrão do JP Gestão de Negócios (sistema interno da
+  Jumper): sidebar escura + topbar clara no desktop, barra inferior
+  no celular; navegação por estado em `app/page.tsx` (painel,
+  agenda, unidades, pendências), sem rotas novas.
 - Node ≥ 20.
 
 Produção atual roda na Vercel com Supabase, mas nada no código é
@@ -36,6 +53,12 @@ app/
   api/                endpoints (ver docs/API.md)
 components/
   Agenda.tsx          agenda mensal (calendário, lista, edição)
+  Nonconformities.tsx área de NCs + listas de relatórios/propostas
+  NcForm.tsx          formulário de NC
+  ReportBuilder.tsx   confecção do relatório técnico
+  PrintReport.tsx     folha A4 do relatório (modelo de exemplo)
+  ProposalGuide.tsx   guia de proposta corretiva
+  PrintProposal.tsx   folha A4 do guia de proposta
   PrintBoard.tsx      folha imprimível mapa + checklist
   UnitsMap.tsx        mapa interativo Leaflet + OpenStreetMap
   PrintPlan.tsx       folha imprimível do planejamento mensal
@@ -49,14 +72,18 @@ components/
 lib/
   db.ts               pool Postgres, schema e migrações idempotentes, seed
   seed.ts             cadastros iniciais e tipos de serviço
-  state.ts            leitura das unidades com visitas/pendências
+  state.ts            leitura do estado (unidades, NCs, relatórios, propostas)
+  company.ts          identificação da empresa nos relatórios
+  nc.ts               labels/ciclo da NC e textos padrão do relatório
+  nc-seed.ts          carga inicial de NCs (backfill idempotente)
+  nc-input.ts         validação de NC/relatório/proposta
+  report-db.ts        persistência do relatório (+ RT da visita)
+  proposal-db.ts      persistência do guia (+ status das NCs)
   agenda.ts           regras e geração do planejamento automático
   calendar.ts         exportação Google Agenda (.ics + link por rota)
   map.ts              cores/status do mapa e imagem p/ impressão (tiles OSM)
   schedule.ts         horário comercial/CLT e horários estimados
   agenda-db.ts        leitura da agenda e capacidade
-                      (regenerar com ajustes manuais pede confirmação:
-                       API exige manualMode, 409 sem modo)
   agenda-input.ts     validação de entrada da agenda
   auth.ts             senha (scrypt), sessão (cookie HMAC)
   http.ts             helpers de API (auth, erros, validação)
@@ -71,21 +98,27 @@ docs/                 esta documentação
 
 ## Fluxo de dados
 
-- O front busca `GET /api/state` (usuário + unidades com visitas e
-  pendências) e `GET /api/agenda?month=AAAA-MM` ao abrir a agenda.
+- O front busca `GET /api/state` (usuário, unidades com visitas e
+  pendências, NCs, relatórios e propostas) e
+  `GET /api/agenda?month=AAAA-MM` ao abrir a agenda.
 - Toda escrita vai para as API routes, que validam sessão e entrada e
   gravam no Postgres. Não há estado de negócio só no navegador.
 - Status (visitada no mês, atrasada, próximo vencimento) são **derivados**
   na leitura a partir de visitas/agenda — nunca gravados em duplicidade.
 - Impressões são geradas no navegador a partir dos dados já carregados
   (CSS `@media print`, páginas nomeadas A3/A4).
-- **Mapa**: Leaflet + tiles OpenStreetMap (gratuito, sem chave;
-  Google embutido exigiria chave com faturamento). Na tela,
-  marcadores por agrupamento/status; no quadro impresso, imagem
-  gerada dos tiles OSM em canvas (`lib/map.ts`), com esquemático
-  SVG como fallback sem internet. Layout da folha em float com
-  dimensões explícitas — o flex anterior colapsava o mapa na
-  prévia de impressão do Chrome.
+- **Mapa**: Leaflet + tiles do OpenStreetMap (gratuito, sem chave;
+  Google Maps embutido exigiria chave com faturamento — decisão do
+  Misael em 2026-12-29 de usar a opção gratuita; rotas abrem no
+  Google Maps). Na tela, `components/UnitsMap.tsx` carrega o Leaflet
+  só no navegador (import dinâmico) com marcadores por
+  agrupamento/status. No quadro impresso, o botão gera antes uma
+  imagem PNG montando a grade de tiles OSM em canvas
+  (`generatePrintMapImage` em `lib/map.ts`, marcadores numerados,
+  sede ★, atribuição OSM) e só então imprime; se os tiles falharem,
+  usa o esquemático SVG de lat/lng. A folha usa layout em float com
+  dimensões explícitas da imagem/SVG — o flex anterior fazia o
+  Chrome colapsar a coluna do mapa na prévia de impressão.
 
 ## Autenticação
 

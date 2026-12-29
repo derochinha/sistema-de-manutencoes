@@ -198,6 +198,124 @@ paths:
                 pendency: { type: string, nullable: true }
       responses:
         "201": { description: Criada }
+  /api/nonconformities:
+    post:
+      summary: Cria não conformidade (código sequencial por unidade+sistema)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, system, classification, title, description, identifiedDate]
+              properties:
+                unitId: { type: integer }
+                visitId: { type: integer, nullable: true }
+                system: { type: string, enum: [bombas, alarme] }
+                classification: { type: string, enum: [restritiva, nao-restritiva] }
+                status: { type: string, enum: [aberta, em-proposta, proposta-enviada, aprovada, corrigida, fechada, reaberta] }
+                title: { type: string }
+                description: { type: string }
+                impact: { type: string, nullable: true }
+                norms: { type: string, nullable: true }
+                recommendation: { type: string, nullable: true }
+                materials: { type: string, nullable: true }
+                location: { type: string, nullable: true }
+                owner: { type: string, nullable: true }
+                identifiedDate: { type: string, format: date }
+                dueDate: { type: string, format: date, nullable: true }
+                correctedDate: { type: string, format: date, nullable: true }
+                recurring: { type: boolean }
+                source: { type: string, nullable: true }
+                shutdownRequired: { type: boolean }
+                retestRequired: { type: boolean }
+      responses:
+        "201": { description: Criada }
+  /api/nonconformities/{id}:
+    patch:
+      summary: Edita não conformidade (unidade travada)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Atualizada }
+  /api/nonconformities/bulk-status:
+    post:
+      summary: Muda o status de várias NCs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, status]
+              properties:
+                ids: { type: array, items: { type: integer } }
+                status: { type: string }
+      responses:
+        "200": { description: Atualizadas }
+  /api/reports:
+    post:
+      summary: Cria relatório técnico (unidade+sistema, nunca combinado)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, system, reportDate]
+              properties:
+                unitId: { type: integer }
+                visitId: { type: integer, nullable: true }
+                system: { type: string, enum: [bombas, alarme] }
+                reportDate: { type: string, format: date }
+                author: { type: string, nullable: true }
+                status: { type: string, enum: [rascunho, enviado] }
+                ncIds: { type: array, items: { type: integer } }
+      responses:
+        "201": { description: Criado }
+  /api/reports/{id}:
+    patch:
+      summary: Edita relatório; status enviado atualiza o RT da visita
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Atualizado }
+  /api/proposals:
+    post:
+      summary: Cria guia de proposta corretiva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, items]
+              properties:
+                scope: { type: string, enum: [unit, client] }
+                unitId: { type: integer, nullable: true }
+                client: { type: string, nullable: true }
+                title: { type: string, nullable: true }
+                status: { type: string, enum: [rascunho, em-proposta, enviada] }
+                ncStatus: { type: string, nullable: true }
+                items: { type: array, items: { type: object } }
+      responses:
+        "201": { description: Criado }
+  /api/proposals/{id}:
+    patch:
+      summary: Edita guia de proposta e itens
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Atualizado }
 components:
   responses:
     Error:

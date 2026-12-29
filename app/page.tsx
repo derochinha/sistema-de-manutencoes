@@ -11,6 +11,8 @@ import { UnitsMap } from "@/components/UnitsMap";
 import { generatePrintMapImage, groupOrder } from "@/lib/map";
 import { triggerPrint } from "@/components/print";
 import { Agenda } from "@/components/Agenda";
+import { Nonconformities } from "@/components/Nonconformities";
+import { daysBetween, ncAgeDays, ncIsOpen } from "@/lib/nc";
 import { BrandMark } from "@/components/BrandMark";
 import {
   allRoutesWhatsappMessage,
@@ -31,7 +33,7 @@ import {
 import type { AppState, AuthStatus, Unit, User } from "@/lib/types";
 
 type Filter = "todos" | "rede-a" | "rede-b";
-type View = "painel" | "agenda" | "unidades" | "pendencias";
+type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias";
 
 const MONTHS = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -42,6 +44,7 @@ const VIEW_LABEL: Record<View, string> = {
   painel: "Painel",
   agenda: "Agenda mensal",
   unidades: "Unidades e rotas",
+  ncs: "Não conformidades",
   pendencias: "Pendências",
 };
 
@@ -139,6 +142,7 @@ export default function HomePage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<View>("painel");
+  const [ncFocusUnitId, setNcFocusUnitId] = useState<number | null>(null);
   const [showUsers, setShowUsers] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -358,10 +362,27 @@ export default function HomePage() {
   const rtOverdueCount = rtPending.filter(
     ({ visit }) => visit.rtReportDue !== null && visit.rtReportDue < todayIso,
   ).length;
+  const allNcs = state.nonconformities ?? [];
+  const openNcs = allNcs.filter(ncIsOpen);
+  const restrictiveOpenNcs = openNcs.filter(
+    (nc) => nc.classification === "restritiva",
+  );
+  const oldRestrictiveNcs = restrictiveOpenNcs.filter(
+    (nc) => ncAgeDays(nc, todayIso) > 30,
+  );
+  const rtDueSoon = rtPending.filter(
+    ({ visit }) =>
+      visit.rtReportDue !== null &&
+      daysBetween(todayIso, visit.rtReportDue) <= 7,
+  );
+  const rtUrgentCount = rtDueSoon.length;
+  const bellCount =
+    openPendencyList.length + rtUrgentCount + oldRestrictiveNcs.length;
   const attentionUnitIds = new Set<number>([
     ...dueUnits.map((unit) => unit.id),
     ...openPendencyList.map(({ unit }) => unit.id),
     ...rtPending.map(({ unit }) => unit.id),
+    ...restrictiveOpenNcs.map((nc) => nc.unitId),
   ]);
   const attentionCount = attentionUnitIds.size;
   const progress = units.length ? Math.round((visitedCount / units.length) * 100) : 0;
@@ -387,6 +408,12 @@ export default function HomePage() {
     { view: "painel", label: "Início", icon: ICONS.home },
     { view: "agenda", label: "Agenda mensal", icon: ICONS.calendar },
     { view: "unidades", label: "Unidades e rotas", icon: ICONS.route },
+    {
+      view: "ncs",
+      label: "Não conformidades",
+      icon: ICONS.file,
+      badge: restrictiveOpenNcs.length || undefined,
+    },
     {
       view: "pendencias",
       label: "Pendências",
@@ -432,7 +459,23 @@ export default function HomePage() {
       value: String(rtPending.length),
       caption: "pendentes de envio",
       attention: rtPending.length > 0,
-      footer: rtOverdueCount > 0 ? `▲ ${rtOverdueCount} com prazo vencido` : undefined,
+      footer:
+        rtOverdueCount > 0
+          ? `▲ ${rtOverdueCount} com prazo vencido`
+          : rtUrgentCount > 0
+            ? `⚠ ${rtUrgentCount} vencendo em até 7 dias`
+            : undefined,
+    },
+    {
+      title: "NCs restritivas abertas",
+      icon: ICONS.alert,
+      value: String(restrictiveOpenNcs.length),
+      caption: `de ${openNcs.length} NCs em aberto`,
+      attention: restrictiveOpenNcs.length > 0,
+      footer:
+        oldRestrictiveNcs.length > 0
+          ? `▲ ${oldRestrictiveNcs.length} há mais de 30 dias`
+          : undefined,
     },
   ];
 
@@ -452,6 +495,13 @@ export default function HomePage() {
       if (open > 0) reasons.push(`⚠ ${open} pendência${open > 1 ? "s" : ""} aberta${open > 1 ? "s" : ""}`);
       const rt = unit.visits.filter((v) => v.rtReportStatus === "pendente").length;
       if (rt > 0) reasons.push(`relatório do RT pendente`);
+      const restrictive = restrictiveOpenNcs.filter(
+        (nc) => nc.unitId === unit.id,
+      ).length;
+      if (restrictive > 0)
+        reasons.push(
+          `▲ ${restrictive} NC restritiva${restrictive > 1 ? "s" : ""} aberta${restrictive > 1 ? "s" : ""}`,
+        );
       return { unit, reasons };
     })
     .slice(0, 6);
@@ -601,11 +651,11 @@ export default function HomePage() {
               type="button"
               className="relative grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:text-ink"
               onClick={() => goTo("pendencias")}
-              aria-label={`Pendências e relatórios em atenção: ${openPendencyList.length + rtPending.length}`}
+              aria-label={`Pendências, prazos de relatório e NCs restritivas antigas em atenção: ${bellCount}`}
               title="Pendências"
             >
               <Icon d={ICONS.bell} />
-              {openPendencyList.length + rtPending.length > 0 && (
+              {bellCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-white" aria-hidden="true" />
               )}
             </button>
@@ -642,7 +692,7 @@ export default function HomePage() {
               </div>
 
               <section
-                className="mb-5 grid gap-4 min-[640px]:grid-cols-2 min-[1100px]:grid-cols-4"
+                className="mb-5 grid gap-4 min-[640px]:grid-cols-2 min-[1100px]:grid-cols-3 min-[1400px]:grid-cols-5"
                 aria-label="Indicadores do mês"
               >
                 {indicators.map((card) => (
@@ -788,8 +838,8 @@ export default function HomePage() {
                   Agenda mensal
                 </h1>
                 <p className="m-0 mt-1 text-[0.95rem] text-muted">
-                  Primeira semana do mês, cerca de 4 unidades por dia, em horário
-                  comercial. Edição manual livre.
+                  Entre a primeira e a segunda semana do mês, cerca de 4
+                  unidades por dia, em horário comercial. Edição manual livre.
                 </p>
               </div>
               <Agenda
@@ -1017,6 +1067,27 @@ export default function HomePage() {
             </>
           )}
 
+          {view === "ncs" && (
+            <Nonconformities
+              units={units}
+              ncs={allNcs}
+              reports={state.reports ?? []}
+              proposals={state.proposals ?? []}
+              todayIso={todayIso}
+              authorDefault={user.name}
+              focusUnitId={ncFocusUnitId}
+              clientLabel={(unit) =>
+                unit.client === "rede-a" ? "Rede A" : "Rede B"
+              }
+              clientKindLabel={(client) =>
+                client === "rede-a" ? "Rede A" : "Rede B"
+              }
+              notify={notify}
+              refresh={refresh}
+              onOpenUnit={(unitId) => setSelectedId(unitId)}
+            />
+          )}
+
           {view === "pendencias" && (
             <>
               <div className="mb-5">
@@ -1025,8 +1096,13 @@ export default function HomePage() {
                 </h1>
                 <p className="m-0 mt-1 text-[0.95rem] text-muted">
                   {openPendencyList.length} pendência{openPendencyList.length === 1 ? "" : "s"} aberta
-                  {openPendencyList.length === 1 ? "" : "s"} e {rtPending.length} relatório
-                  {rtPending.length === 1 ? "" : "s"} do RT pendente{rtPending.length === 1 ? "" : "s"}.
+                  {openPendencyList.length === 1 ? "" : "s"}, {rtPending.length} relatório
+                  {rtPending.length === 1 ? "" : "s"} do RT pendente{rtPending.length === 1 ? "" : "s"}
+                  {rtUrgentCount > 0 &&
+                    ` (${rtUrgentCount} vencendo em até 7 dias ou vencido${rtUrgentCount > 1 ? "s" : ""})`}
+                  {oldRestrictiveNcs.length > 0 &&
+                    ` e ${oldRestrictiveNcs.length} NC${oldRestrictiveNcs.length > 1 ? "s" : ""} restritiva${oldRestrictiveNcs.length > 1 ? "s" : ""} aberta${oldRestrictiveNcs.length > 1 ? "s" : ""} há mais de 30 dias`}
+                  .
                 </p>
               </div>
 
@@ -1082,15 +1158,29 @@ export default function HomePage() {
                   </p>
                 ) : (
                   <ul className="m-0 list-none p-0">
-                    {rtPending.map(({ unit, visit }) => {
+                    {[...rtPending]
+                      .sort((a, b) =>
+                        (a.visit.rtReportDue ?? "9999").localeCompare(
+                          b.visit.rtReportDue ?? "9999",
+                        ),
+                      )
+                      .map(({ unit, visit }) => {
                       const overdue = visit.rtReportDue !== null && visit.rtReportDue < todayIso;
+                      const daysLeft = visit.rtReportDue
+                        ? daysBetween(todayIso, visit.rtReportDue)
+                        : null;
+                      const dueSoon = daysLeft !== null && daysLeft <= 7;
                       return (
                         <li
                           key={visit.id}
                           className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-3"
                         >
-                          <span className={`badge ${overdue ? "badge-danger" : "badge-warn"}`}>
-                            {overdue ? "▲ prazo vencido" : "○ pendente"}
+                          <span className={`badge ${overdue ? "badge-danger" : dueSoon ? "badge-warn" : "badge-neutral"}`}>
+                            {overdue
+                              ? `▲ vencido há ${Math.abs(daysLeft ?? 0)} dia${Math.abs(daysLeft ?? 0) === 1 ? "" : "s"}`
+                              : dueSoon
+                                ? `⚠ vence em ${daysLeft} dia${daysLeft === 1 ? "" : "s"}`
+                                : "○ pendente"}
                           </span>
                           <span className="min-w-0 flex-[1_1_240px]">
                             <span className="block font-semibold text-ink [overflow-wrap:anywhere]">
@@ -1112,6 +1202,78 @@ export default function HomePage() {
                   </ul>
                 )}
               </section>
+
+              <section className="card" aria-label="NCs restritivas antigas">
+                <div className="mb-1 flex items-center gap-3">
+                  <h2 className="m-0 min-w-0 flex-1 text-[1.05rem] font-bold text-ink">
+                    NCs restritivas abertas{" "}
+                    <span className="text-[0.88rem] font-medium text-muted">
+                      {restrictiveOpenNcs.length}
+                    </span>
+                  </h2>
+                  <button
+                    type="button"
+                    className="min-h-[44px] flex-none cursor-pointer border-0 bg-transparent px-1 text-[0.92rem] font-semibold text-alarm hover:underline"
+                    onClick={() => goTo("ncs")}
+                  >
+                    Abrir rastreio ↗
+                  </button>
+                </div>
+                {restrictiveOpenNcs.length === 0 ? (
+                  <p className="m-0 flex items-center gap-2 border-t border-line pt-4 pb-1 text-[0.95rem] text-muted">
+                    <span className="text-ok">
+                      <Icon d={ICONS.check} size={18} />
+                    </span>
+                    Nenhuma NC restritiva aberta.
+                  </p>
+                ) : (
+                  <ul className="m-0 list-none p-0">
+                    {[...restrictiveOpenNcs]
+                      .sort(
+                        (a, b) =>
+                          ncAgeDays(b, todayIso) - ncAgeDays(a, todayIso),
+                      )
+                      .map((nc) => {
+                        const unit = units.find((u) => u.id === nc.unitId);
+                        const age = ncAgeDays(nc, todayIso);
+                        return (
+                          <li
+                            key={nc.id}
+                            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-3"
+                          >
+                            <span
+                              className={`badge ${age > 60 ? "badge-danger" : age > 30 ? "badge-warn" : "badge-neutral"}`}
+                            >
+                              {age > 30 ? "▲" : "○"} {age} dias
+                            </span>
+                            <span className="min-w-0 flex-[1_1_240px]">
+                              <span className="block font-semibold text-ink [overflow-wrap:anywhere]">
+                                {nc.code} — {nc.title}
+                              </span>
+                              <span className="block text-[0.86rem] text-muted [overflow-wrap:anywhere]">
+                                {unit?.name} · identificada em{" "}
+                                {formatDate(nc.identifiedDate)}
+                                {nc.recurring
+                                  ? " · mantida da vistoria anterior"
+                                  : ""}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-small"
+                              onClick={() => {
+                                setNcFocusUnitId(nc.unitId);
+                                goTo("ncs");
+                              }}
+                            >
+                              Abrir NC
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+              </section>
             </>
           )}
         </div>
@@ -1121,7 +1283,7 @@ export default function HomePage() {
           className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
         >
-          <ul className="m-0 grid list-none grid-cols-4 p-0">
+          <ul className="m-0 grid list-none grid-cols-5 p-0">
             {navItems.map((item) => (
               <li key={item.view}>
                 <button
@@ -1143,7 +1305,15 @@ export default function HomePage() {
                       </span>
                     )}
                   </span>
-                  {item.view === "painel" ? "Início" : item.view === "agenda" ? "Agenda" : item.view === "unidades" ? "Unidades" : "Pendências"}
+                  {item.view === "painel"
+                    ? "Início"
+                    : item.view === "agenda"
+                      ? "Agenda"
+                      : item.view === "unidades"
+                        ? "Unidades"
+                        : item.view === "ncs"
+                          ? "NCs"
+                          : "Pendências"}
                 </button>
               </li>
             ))}
@@ -1155,8 +1325,14 @@ export default function HomePage() {
         <UnitDetail
           unit={selected}
           groups={allGroupNames}
+          ncs={allNcs.filter((nc) => nc.unitId === selected.id)}
           onClose={() => setSelectedId(null)}
           onChanged={refresh}
+          onOpenNcs={() => {
+            setNcFocusUnitId(selected.id);
+            setSelectedId(null);
+            goTo("ncs");
+          }}
         />
       )}
 

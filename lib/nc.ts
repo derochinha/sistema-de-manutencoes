@@ -1,0 +1,152 @@
+import type {
+  NcClassification,
+  NcStatus,
+  NcSystem,
+  Nonconformity,
+} from "./types";
+
+/**
+ * Não conformidades (NC), relatórios técnicos e propostas corretivas.
+ * Escopo de gestão: a execução (checklist, fotos, medições) fica no
+ * Produttivo; aqui entram rastreio da NC, relatório do RT e o guia
+ * para a proposta de manutenção corretiva. Relatórios de casa de
+ * bombas e de central de alarme são SEMPRE separados.
+ */
+
+export const NC_SYSTEM_LABEL: Record<NcSystem, string> = {
+  bombas: "Casa de Bombas",
+  alarme: "Central de Alarme",
+};
+
+export const NC_CLASSIFICATION_LABEL: Record<NcClassification, string> = {
+  restritiva: "RESTRITIVA",
+  "nao-restritiva": "NÃO RESTRITIVA",
+};
+
+export const NC_STATUS_LABEL: Record<NcStatus, string> = {
+  aberta: "Aberta",
+  "em-proposta": "Em proposta",
+  "proposta-enviada": "Proposta enviada",
+  aprovada: "Aprovada",
+  corrigida: "Corrigida",
+  fechada: "Fechada (reteste ok)",
+  reaberta: "Reaberta",
+};
+
+export const NC_STATUSES = Object.keys(NC_STATUS_LABEL) as NcStatus[];
+
+/** NC ainda exige ação (não corrigida/fechada). */
+export function ncIsOpen(nc: Nonconformity): boolean {
+  return nc.status !== "corrigida" && nc.status !== "fechada";
+}
+
+/** Dias entre duas datas AAAA-MM-DD (b - a). */
+export function daysBetween(a: string, b: string): number {
+  const ms =
+    new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime();
+  return Math.round(ms / 86_400_000);
+}
+
+/** Idade da NC em dias, da identificação até hoje (ou até a correção). */
+export function ncAgeDays(nc: Nonconformity, todayIso: string): number {
+  return Math.max(0, daysBetween(nc.identifiedDate, nc.correctedDate ?? todayIso));
+}
+
+/** Ordenação de prioridade: restritivas primeiro, depois mais antigas. */
+export function compareNcPriority(a: Nonconformity, b: Nonconformity): number {
+  const rank = (nc: Nonconformity) =>
+    nc.classification === "restritiva" ? 0 : 1;
+  return (
+    rank(a) - rank(b) ||
+    a.identifiedDate.localeCompare(b.identifiedDate) ||
+    a.codeNumber - b.codeNumber
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Textos padrão do relatório técnico (editáveis antes de gerar)       */
+/* ------------------------------------------------------------------ */
+
+export interface ReportDefaults {
+  introduction: string;
+  objective: string;
+  norms: string;
+  procedures: string;
+  considerations: string;
+  conclusion: string;
+  classification: string;
+}
+
+/**
+ * Textos padrão por sistema. Casa de bombas segue o relatório modelo de exemplo. Central de alarme usa texto equivalente,
+ * genérico e editável — conferir normas aplicáveis (ex.: ABNT
+ * NBR 17240 e IT 14 do CBMMG) antes de enviar, sem afirmar norma
+ * que não se aplique à unidade.
+ */
+export function reportDefaults(system: NcSystem): ReportDefaults {
+  if (system === "bombas") {
+    return {
+      introduction:
+        "O sistema de pressurização de combate a incêndio — tecnicamente designado como conjunto motobomba de incêndio — constitui o núcleo dinâmico da infraestrutura de proteção ativa contra incêndio e pânico de uma edificação. A sua função primordial consiste em recalcar o volume de água contido nos reservatórios com os índices de pressão estática/dinâmica e vazão requeridos para o correto funcionamento dos dispositivos de combate, tais como hidrantes, mangotinhos e chuveiros automáticos (sprinklers). Em edificações multifamiliares, comerciais ou industriais de médio e grande porte, a ação da gravidade decorrente da altura do reservatório superior frequentemente mostra-se insuficiente para atingir os parâmetros mínimos estabelecidos por legislações vigentes, a exemplo da norma técnica NBR 13714 e da Instrução Técnica nº 17 (IT 17) do Corpo de Bombeiros Militar de Minas Gerais (CBMMG). Diante dessa limitação física, a implementação do sistema de pressurização torna-se compulsória.",
+      objective:
+        "Avaliar a conformidade da unidade em relação às normas de segurança contra incêndio e instalações elétricas, identificando falhas que possam comprometer a eficiência do sistema em uma emergência.",
+      norms: [
+        "NBR 5410: Instalações elétricas de baixa tensão.",
+        "NBR 13714: Sistemas de hidrantes e de mangotinhos para combate a incêndio.",
+        "Instrução Técnica nº 17 (CBMMG): Sistemas de hidrantes e de mangotinhos para combate a incêndio.",
+      ].join("\n"),
+      procedures: [
+        "Conforme os protocolos registrados via software Produttivo, foram auditados os seguintes itens:",
+        "",
+        "Dados Gerais e Preparação: identificação e localização da unidade vistoriada, geolocalização e identificação do técnico responsável; verificação do estado inicial do painel de controle (luzes piloto de energizado, ligado e defeito) e do sistema de iluminação de emergência.",
+        "Condições Ambientais e Segurança: avaliação das condições gerais de limpeza, organização, umidade, infiltração ou presença de pragas; verificação da sinalização e das condições de acesso físico à casa de bombas.",
+        "Inspeção do Painel de Controle e Elétrica: medições de tensão nas fases (R-S, S-T, R-T) com multímetro; verificação de disjuntores, contatores e relés; inspeção visual das conexões e da organização da fiação interna do quadro.",
+        "Inspeção dos dispositivos: funcionamento e desgastes do manômetro, pressostato, mola pneumática, união, registros, válvulas de retenção, cilindro de pressão e by-pass.",
+        "Testes Operacionais da Bomba Principal: acionamento em modo manual e em modo automático (resposta via automação/pressostato, com leitura do manômetro); plaqueta do motor, suportes/fixações, vibrações e ruídos anormais.",
+        "Inspeção Hidráulica e Reserva Técnica: estanqueidade das tubulações, registro de recalque, Reserva Técnica Exclusiva (RTE) de água e conferência da pressão após os testes.",
+        "Finalização: quadro de comando deixado em modo automático, em status normal de operação, com registro fotográfico dos componentes e testes realizados.",
+      ].join("\n"),
+      considerations:
+        "Descreva aqui o que foi constatado na vistoria: estado geral do sistema, medições relevantes, evolução em relação ao relatório anterior e o resumo das falhas que persistem.",
+      conclusion:
+        "Justifique aqui a classificação da situação e a necessidade (ou não) de intervenção corretiva, citando as normas aplicáveis e os riscos da postergação.",
+      classification: "",
+    };
+  }
+  return {
+    introduction:
+      "O sistema de detecção e alarme de incêndio constitui a camada de supervisão e alerta precoce da proteção ativa contra incêndio e pânico de uma edificação: detectores, acionadores manuais e dispositivos de sinalização, interligados à central de alarme, permitem identificar o princípio de incêndio, alertar os ocupantes e apoiar a resposta inicial antes da propagação do sinistro. A confiabilidade desse conjunto depende da integridade dos dispositivos, da alimentação principal e de reserva (baterias), da sinalização e da lógica de comando da central.",
+    objective:
+      "Avaliar a conformidade da unidade em relação às normas de segurança contra incêndio e instalações elétricas, identificando falhas que possam comprometer a detecção, o alerta e a eficiência do sistema em uma emergência.",
+    norms: [
+      "NBR 5410: Instalações elétricas de baixa tensão.",
+      "ABNT NBR 17240: Sistemas de detecção e alarme de incêndio — projeto, instalação, comissionamento e manutenção (conferir aplicabilidade).",
+      "Instrução Técnica do CBMMG aplicável ao sistema de detecção e alarme de incêndio (conferir a IT vigente para a edificação).",
+    ].join("\n"),
+    procedures: [
+      "Conforme os protocolos registrados via software Produttivo, foram auditados os seguintes itens:",
+      "",
+      "Dados Gerais e Preparação: identificação e localização da unidade vistoriada, geolocalização, identificação do técnico responsável e do modelo da central de alarme; estado inicial do painel (indicações de energizado, falha e alarme).",
+      "Condições Ambientais e Segurança: condições gerais do local da central, acesso, sinalização e iluminação de emergência.",
+      "Alimentação e Baterias: medições de tensão de entrada (CA) e do banco de baterias, estado dos cabos, bornes e fusíveis, e autonomia em falta de energia.",
+      "Dispositivos de Detecção e Acionamento: teste funcional de detectores e acionadores manuais por zona/laço, com registro dos dispositivos inoperantes ou obstruídos.",
+      "Sinalização e Saídas: teste de sirenes/avisadores sonoros e visuais e das saídas de comando (NAC) associadas.",
+      "Finalização: central deixada em operação normal, sem falhas ativas não registradas, com registro fotográfico dos componentes e testes realizados.",
+    ].join("\n"),
+    considerations:
+      "Descreva aqui o que foi constatado na vistoria: estado geral da central e dos dispositivos, medições relevantes, evolução em relação ao relatório anterior e o resumo das falhas que persistem.",
+    conclusion:
+      "Justifique aqui a classificação da situação e a necessidade (ou não) de intervenção corretiva, citando as normas aplicáveis e os riscos da postergação.",
+    classification: "",
+  };
+}
+
+/** Sugestão de classificação da conclusão a partir das NCs incluídas. */
+export function suggestClassification(ncs: Nonconformity[]): string {
+  const open = ncs.filter(ncIsOpen);
+  if (open.some((nc) => nc.classification === "restritiva")) {
+    return "SITUAÇÃO CRÍTICA / GRAVE";
+  }
+  if (open.length > 0) return "SITUAÇÃO REGULAR COM RESSALVAS";
+  return "SITUAÇÃO REGULAR";
+}

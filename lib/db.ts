@@ -1,5 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { HEAVY_UNITS, SEED_UNITS, SERVICE_TYPES } from "./seed";
+import { NC_SEED_MARKER, SEED_NONCONFORMITIES } from "./nc-seed";
 import { generatePlanInTx } from "./agenda";
 
 /**
@@ -128,6 +129,8 @@ ALTER TABLE visits ADD COLUMN IF NOT EXISTS rt_report_sent_at TIMESTAMPTZ;
 
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+-- Unidade pesada (muitos dispositivos): agenda distribui com menos
+-- unidades no dia da vistoria.
 ALTER TABLE units ADD COLUMN IF NOT EXISTS heavy BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS agenda_items (
@@ -162,6 +165,108 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT
 );
 
+-- Não conformidades (NC): rastreio de gestão ligado à unidade (e
+-- opcionalmente à visita). Código sequencial por unidade + sistema;
+-- relatórios de bombas e de alarme sempre separados.
+CREATE TABLE IF NOT EXISTS nonconformities (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
+  code_number INTEGER NOT NULL,
+  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme')),
+  classification TEXT NOT NULL DEFAULT 'nao-restritiva'
+    CHECK (classification IN ('restritiva', 'nao-restritiva')),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  impact TEXT,
+  norms TEXT,
+  recommendation TEXT,
+  materials TEXT,
+  location TEXT,
+  owner TEXT,
+  status TEXT NOT NULL DEFAULT 'aberta'
+    CHECK (status IN ('aberta', 'em-proposta', 'proposta-enviada',
+                      'aprovada', 'corrigida', 'fechada', 'reaberta')),
+  identified_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  target_date DATE,
+  corrected_date DATE,
+  recurring BOOLEAN NOT NULL DEFAULT FALSE,
+  source TEXT,
+  shutdown_required BOOLEAN NOT NULL DEFAULT FALSE,
+  retest_required BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (unit_id, system, code_number)
+);
+
+-- Relatórios técnicos do RT (modelo da Jumper): um por unidade +
+-- sistema, nunca combinando bombas e alarme. Textos editáveis
+-- guardados com o relatório; NCs incluídas em report_ncs.
+CREATE TABLE IF NOT EXISTS technical_reports (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
+  visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
+  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme')),
+  status TEXT NOT NULL DEFAULT 'rascunho'
+    CHECK (status IN ('rascunho', 'enviado')),
+  report_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  author_name TEXT,
+  classification TEXT,
+  introduction TEXT NOT NULL DEFAULT '',
+  objective TEXT NOT NULL DEFAULT '',
+  norms TEXT NOT NULL DEFAULT '',
+  procedures TEXT NOT NULL DEFAULT '',
+  considerations TEXT NOT NULL DEFAULT '',
+  conclusion TEXT NOT NULL DEFAULT '',
+  certifications TEXT NOT NULL DEFAULT '',
+  sent_at TIMESTAMPTZ,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS report_ncs (
+  report_id INTEGER NOT NULL REFERENCES technical_reports(id) ON DELETE CASCADE,
+  nc_id INTEGER NOT NULL REFERENCES nonconformities(id) ON DELETE CASCADE,
+  PRIMARY KEY (report_id, nc_id)
+);
+
+-- Guia/proposta de manutenção corretiva gerado das NCs abertas.
+-- unit_id nulo = proposta por cliente (client preenchido).
+CREATE TABLE IF NOT EXISTS corrective_proposals (
+  id SERIAL PRIMARY KEY,
+  unit_id INTEGER REFERENCES units(id) ON DELETE CASCADE,
+  client TEXT,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'rascunho'
+    CHECK (status IN ('rascunho', 'enviada', 'aprovada', 'recusada')),
+  notes TEXT,
+  labor_price TEXT,
+  materials_price TEXT,
+  deadline TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS proposal_items (
+  id SERIAL PRIMARY KEY,
+  proposal_id INTEGER NOT NULL REFERENCES corrective_proposals(id) ON DELETE CASCADE,
+  nc_id INTEGER NOT NULL REFERENCES nonconformities(id) ON DELETE CASCADE,
+  sequence INTEGER NOT NULL DEFAULT 0,
+  scope TEXT NOT NULL,
+  materials TEXT,
+  shutdown_required BOOLEAN NOT NULL DEFAULT FALSE,
+  retest_required BOOLEAN NOT NULL DEFAULT FALSE,
+  labor_price TEXT,
+  materials_price TEXT,
+  deadline TEXT,
+  UNIQUE (proposal_id, nc_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_nc_unit ON nonconformities(unit_id, system, status);
+CREATE INDEX IF NOT EXISTS idx_reports_unit ON technical_reports(unit_id, system);
 CREATE INDEX IF NOT EXISTS idx_agenda_date ON agenda_items(planned_date);
 CREATE INDEX IF NOT EXISTS idx_visits_unit ON visits(unit_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS idx_pendencies_unit ON pendencies(unit_id, status);
@@ -245,6 +350,8 @@ export function ensureDb(): Promise<void> {
             "INSERT INTO app_meta (key, value) VALUES ('service_types_exemplo_v1', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
+        // Unidades pesadas de exemplo (muitos dispositivos), uma
+        // única vez.
         const heavySeeded = await client.query(
           "SELECT key FROM app_meta WHERE key = 'heavy_units_2026_12_29'",
         );
@@ -269,6 +376,9 @@ export function ensureDb(): Promise<void> {
             "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v4', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
+        // Replanejamento de janeiro/2027 com a regra das unidades
+        // pesadas (v3, 2026-12-29): substitui itens automáticos e
+        // preserva manuais, uma única vez.
         const seededV3 = await client.query(
           "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v3'",
         );
@@ -280,9 +390,9 @@ export function ensureDb(): Promise<void> {
         }
         // Planejamento de janeiro/2027, uma única vez por versão:
         // a v1 espalhava pelo mês inteiro com colaboradores nomeados;
-        // a v2 replaneja tudo na primeira quinzena, sem nomes,
-        // preservando itens manuais. O marcador em app_meta evita
-        // repetir em reinícios seguintes.
+        // a v2 (correção de 2026-12-28) replaneja tudo na primeira
+        // quinzena, sem nomes, preservando itens manuais. O marcador
+        // em app_meta evita repetir em reinícios seguintes.
         const seeded = await client.query(
           "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v2'",
         );
@@ -307,6 +417,67 @@ export function ensureDb(): Promise<void> {
           await generatePlanInTx(client, 2027, 1, null, "2026-12-29");
           await client.query(
             "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v5', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        // Replanejamento de janeiro/2027 (v6): substitui itens
+        // automáticos e preserva manuais, uma única vez. Fica por
+        // último para ser o estado final também em banco novo.
+        const seededV6 = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'agenda_seed_2027_01_v6'",
+        );
+        if (!seededV6.rows.length) {
+          await generatePlanInTx(client, 2027, 1, null, "2026-12-29");
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('agenda_seed_2027_01_v6', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        // Carga inicial de NCs de exemplo (dados fictícios): insere uma única vez, só o que ainda não
+        // existir (unidade + sistema + código), sem duplicar nem
+        // apagar nada; o marcador evita recriar se forem removidas.
+        const ncSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = $1",
+          [NC_SEED_MARKER],
+        );
+        if (!ncSeeded.rows.length) {
+          for (const nc of SEED_NONCONFORMITIES) {
+            const unit = await client.query<{ id: number }>(
+              "SELECT id FROM units WHERE name = $1 ORDER BY id LIMIT 1",
+              [nc.unitName],
+            );
+            if (!unit.rows.length) continue;
+            await client.query(
+              `INSERT INTO nonconformities
+                 (unit_id, code_number, system, classification, title,
+                  description, impact, norms, recommendation, materials,
+                  location, owner, status, identified_date, recurring,
+                  source, shutdown_required, retest_required)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'aberta',
+                       $13,$14,$15,$16,$17)
+               ON CONFLICT (unit_id, system, code_number) DO NOTHING`,
+              [
+                unit.rows[0].id,
+                nc.codeNumber,
+                nc.system,
+                nc.classification,
+                nc.title,
+                nc.description,
+                nc.impact,
+                nc.norms,
+                nc.recommendation,
+                nc.materials,
+                nc.location,
+                nc.owner,
+                nc.identifiedDate,
+                nc.recurring,
+                nc.source,
+                nc.shutdownRequired,
+                nc.retestRequired,
+              ],
+            );
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ($1, 'done') ON CONFLICT (key) DO NOTHING",
+            [NC_SEED_MARKER],
           );
         }
         await client.query("COMMIT");
