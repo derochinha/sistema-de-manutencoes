@@ -19,6 +19,7 @@ export async function loadExport() {
     users,
     available,
     dayCapacities,
+    linkedEntities,
   ] = await Promise.all([
       query("SELECT * FROM units ORDER BY sort_order ASC, id ASC"),
       query("SELECT * FROM visits ORDER BY visit_date ASC, id ASC"),
@@ -40,6 +41,7 @@ export async function loadExport() {
       query(
         "SELECT planned_date, technicians FROM agenda_day_capacity ORDER BY planned_date ASC",
       ),
+      query("SELECT * FROM linked_entities ORDER BY group_key ASC"),
     ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -47,6 +49,7 @@ export async function loadExport() {
     version: 1,
     settings: { availableCollaborators: available },
     agendaDayCapacity: dayCapacities,
+    linkedEntities,
     units,
     visits,
     pendencies,

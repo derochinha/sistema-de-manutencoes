@@ -161,9 +161,10 @@ export interface TeamTask {
 /**
  * Tempo decorrido (minutos úteis) para executar as tarefas com
  * `technicians` técnicos disponíveis, respeitando a equipe mínima de
- * cada tarefa (2026-12-30): bombas+alarme ocupa 2 técnicos pelo tempo
- * médio inteiro; bombas ou alarme apenas ocupam 1 (premissa para
- * alarme). Simulação gulosa: tarefas de maior equipe primeiro, cada
+ * cada tarefa (2026-12-30): bombas+alarme e alarme apenas ocupam
+ * 2 técnicos pelo tempo médio inteiro (no alarme, um aciona os
+ * dispositivos enquanto o outro monitora a central); bombas apenas
+ * ocupa 1. Simulação gulosa: tarefas de maior equipe primeiro, cada
  * uma começa quando há técnicos livres suficientes. Retorna Infinity
  * se alguma tarefa exige mais técnicos do que há disponíveis.
  */

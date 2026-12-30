@@ -200,14 +200,27 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     const tasksPerPeriod = new Map<string, TeamTask[]>();
     const groupUnits = new Map<string, typeof units>();
     const seenGroupSlot = new Set<string>();
+    const seenLinkedSlot = new Set<string>();
     let totalMinutes = 0;
     for (const item of list) {
       const unit = unitById.get(item.unitId);
-      const service = estimatedServiceMinutes({
-        serviceMinutes: unit?.serviceMinutes ?? null,
-        serviceType: unit?.serviceType ?? null,
-        heavy: unit?.heavy,
-      });
+      // Visita única de entidade vinculada conta uma vez só
+      // (tempo conjunto), não a soma dos tempos individuais.
+      const linkedSlotKey = unit?.linkedGroup
+        ? `${item.plannedDate}:${item.period}:vinculado:${unit.linkedGroup}`
+        : null;
+      const isJointRepeat =
+        linkedSlotKey !== null && seenLinkedSlot.has(linkedSlotKey);
+      if (linkedSlotKey) seenLinkedSlot.add(linkedSlotKey);
+      const service = isJointRepeat
+        ? 0
+        : unit?.linkedGroup && unit.linkedJointMinutes != null
+          ? unit.linkedJointMinutes
+          : estimatedServiceMinutes({
+              serviceMinutes: unit?.serviceMinutes ?? null,
+              serviceType: unit?.serviceType ?? null,
+              heavy: unit?.heavy,
+            });
       const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
       day.units += 1;
       day.minutes += service;
@@ -278,7 +291,42 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         minimumTechnicians(unit) > (dayTechs[item.plannedDate] ?? available)
       );
     });
+    // Par vinculado separado (edição manual): unidades do mesmo
+    // linkedGroup precisam estar todas no mesmo dia; alerta claro
+    // quando estão em dias diferentes ou só uma está planejada.
+    const linkedViolations: string[] = [];
+    const linkedUnits = new Map<string, typeof units>();
+    for (const unit of units) {
+      if (!unit.linkedGroup) continue;
+      const list = linkedUnits.get(unit.linkedGroup) ?? [];
+      list.push(unit);
+      linkedUnits.set(unit.linkedGroup, list);
+    }
+    for (const group of linkedUnits.values()) {
+      if (group.length < 2) continue;
+      const planned = group.map((unit) => ({
+        unit,
+        dates: list
+          .filter((item) => item.unitId === unit.id)
+          .map((item) => item.plannedDate),
+      }));
+      const anyPlanned = planned.some((entry) => entry.dates.length > 0);
+      if (!anyPlanned) continue;
+      const allDates = new Set(planned.flatMap((entry) => entry.dates));
+      const missing = planned.some((entry) => entry.dates.length === 0);
+      if (allDates.size > 1 || missing) {
+        linkedViolations.push(
+          planned
+            .map(
+              (entry) =>
+                `${entry.unit.name} (${entry.dates.length ? entry.dates.map(formatDate).join(", ") : "sem data no mês"})`,
+            )
+            .join(" × "),
+        );
+      }
+    }
     return {
+      linkedViolations,
       routeDays: perDay.size,
       totalMinutes,
       perDay: [...perDay.entries()].sort(([a], [b]) => a.localeCompare(b)),
@@ -618,9 +666,20 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                     `${item.unitName} (${formatDate(item.plannedDate)}) exige 2 técnicos, mas o dia tem ${dayTechs[item.plannedDate] ?? available}`,
                 )
                 .join("; ")}
-              . Casa de Bombas + Central de Alarme exige no mínimo 2
-              técnicos — aumente os técnicos do dia ou mova a unidade.
+              . Unidade com central de alarme exige no mínimo 2 técnicos
+              (bombas+alarme e alarme apenas; no alarme, um aciona os
+              dispositivos enquanto o outro monitora a central) —
+              aumente os técnicos do dia ou mova a unidade.
               A edição manual continua livre.
+            </p>
+          )}
+          {capacity.linkedViolations.length > 0 && (
+            <p className="alert alert-error" role="alert">
+              ⚠ Entidade vinculada separada neste mês: {capacity.linkedViolations.join("; ")}
+              . Essas unidades são a mesma entidade: o ideal é a visita
+              única no mesmo dia, contabilizando para todos. Separar é
+              o fallback quando a visita única não é possível — se foi
+              intencional, pode manter; a edição manual continua livre.
             </p>
           )}
           {capacity.overflowPeriods.length > 0 && (
@@ -648,8 +707,8 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             Ajuste os técnicos de cada dia (falta, férias, atestado). A
             viabilidade recalcula na hora; depois gere o planejamento
             para adaptar os itens automáticos. Dia com 1 técnico só
-            recebe unidade de 1 técnico (bombas apenas ou alarme
-            apenas); bombas+alarme exige 2.
+            recebe unidade de 1 técnico (bombas apenas); unidade com
+            central de alarme exige 2.
           </p>
           <div className="grid gap-2 mt-2 min-[640px]:grid-cols-2">
             {workdaysOfFirstTwoWeeks(year, month).map((day) => (
@@ -701,7 +760,8 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
             <li>As manutenções acontecem <strong>entre a primeira e a segunda semana do mês (primeiros 10 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5) e preferindo os dias mais cedo, só em dias úteis (seg–sex) fora dos feriados nacionais. O transbordo permitido é até o fim da segunda semana, nunca depois do dia 15, e a tela avisa quantas unidades ficaram fora da janela e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
             <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês. Se o agrupamento inteiro não couber num dia com a equipe disponível, ele é repartido em partes que cabem — <strong>sem revisita</strong>: cada unidade é executada inteira numa única visita, nunca dividida entre dias ou períodos.</li>
-            <li><strong>Equipe mínima</strong>: Casa de Bombas + Central de Alarme exige <strong>no mínimo 2 técnicos</strong> na visita; Apenas Casa de Bombas pode ser 1 técnico; Apenas Central de Alarme assume 1 técnico (premissa, até confirmação). Unidade bombas+alarme nunca cai em dia com menos de 2 técnicos no automático.</li>
+            <li><strong>Equipe mínima</strong>: Casa de Bombas + Central de Alarme exige <strong>no mínimo 2 técnicos</strong> na visita; Apenas Central de Alarme também exige <strong>2 técnicos</strong> (um aciona os dispositivos enquanto o outro monitora a central); Apenas Casa de Bombas pode ser 1 técnico. Unidade com alarme nunca cai em dia com menos de 2 técnicos no automático.</li>
+            <li><strong>Entidade vinculada (visita única)</strong>: unidades que são basicamente a mesma entidade (mesmo endereço) são configuradas em “Exceções e vínculos”, com <strong>tempo conjunto editável</strong> (padrão: maior tempo individual — a visita única contabiliza para todos os cadastros, não é a soma) e <strong>equipe mínima editável</strong> (padrão 2). Quando a visita única não for possível (técnicos insuficientes ou tempo conjunto fora do horário comercial), o planejamento separa em dias diferentes e avisa que separou e por quê, sem gerar revisita. Tempo e equipe individuais de cada manutenção são editáveis no cadastro da unidade e prevalecem sobre as médias do tipo — casos excepcionais não precisam de código.</li>
             <li><strong>Técnicos disponíveis por dia</strong>: cada dia tem seu número, editável na lista do dia e no painel “Técnicos por dia” (falta, férias, atestado). Sem ajuste no dia, vale o padrão do mês. Alterar recalcula a viabilidade do dia na hora; gerar o planejamento de novo adapta os itens automáticos.</li>
             <li>Se a capacidade não couber, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de estourar o horário comercial.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>

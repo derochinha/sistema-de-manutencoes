@@ -1,6 +1,6 @@
 # Modelo de dados — Sistema de Manutenções
 
-Atualizado em 2026-12-29. Fonte da verdade: `lib/db.ts` (schema +
+Atualizado em 2026-12-30. Fonte da verdade: `lib/db.ts` (schema +
 migrações) e `lib/types.ts`.
 
 ## Tabelas
@@ -34,7 +34,22 @@ migrações) e `lib/types.ts`.
 | active | BOOLEAN | inativas somem das listas |
 | sort_order | INTEGER | ordem das paradas na rota |
 | lat, lng | DOUBLE null | coordenadas p/ mapa impresso |
+| heavy | BOOLEAN | unidade pesada (muitos dispositivos) |
+| linked_group | TEXT null | entidade vinculada (2026-12-30): mesmo valor = visita única contabilizando para todos |
+| min_technicians | INTEGER null | equipe mínima própria da unidade; null = regra do tipo |
 | created_at | TIMESTAMPTZ | |
+
+### `linked_entities` (entidade vinculada / visita única, 2026-12-30)
+| Coluna | Tipo | Notas |
+|---|---|---|
+| group_key | TEXT PK | chave do vínculo (= `units.linked_group`) |
+| name | TEXT | nome exibido da entidade |
+| joint_minutes | INTEGER null | tempo conjunto da visita única; null = maior tempo individual |
+| min_technicians | INTEGER null | equipe mínima da visita vinculada; null = 2 |
+
+Configurável na tela (“Exceções e vínculos”) sem código; export
+JSON inclui a tabela. Confirmar visita de uma unidade vinculada
+contabiliza para todos os cadastros do grupo.
 
 ### `agenda_day_capacity` (técnicos por dia, 2026-12-30)
 | Coluna | Tipo | Notas |

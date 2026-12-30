@@ -1,6 +1,7 @@
 import { query } from "./db";
 import type {
   CorrectiveProposal,
+  LinkedEntity,
   Nonconformity,
   Pendency,
   ProposalItem,
@@ -23,8 +24,13 @@ function toDateOnly(value: unknown): string {
 export async function loadUnits(): Promise<Unit[]> {
   const [unitRows, visitRows, pendencyRows] = await Promise.all([
     query(
-      `SELECT * FROM units WHERE active = TRUE
-        ORDER BY sort_order ASC, id ASC`,
+      `SELECT un.*, le.name AS linked_name,
+              le.joint_minutes AS linked_joint_minutes,
+              le.min_technicians AS linked_min_technicians
+         FROM units un
+         LEFT JOIN linked_entities le ON le.group_key = un.linked_group
+        WHERE un.active = TRUE
+        ORDER BY un.sort_order ASC, un.id ASC`,
     ),
     query(
       `SELECT v.id, v.unit_id, v.visit_date, v.notes, v.produttivo_ref,
@@ -101,6 +107,20 @@ export async function loadUnits(): Promise<Unit[]> {
     lat: row.lat === null || row.lat === undefined ? null : Number(row.lat),
     lng: row.lng === null || row.lng === undefined ? null : Number(row.lng),
     heavy: Boolean(row.heavy),
+    linkedGroup: (row.linked_group as string | null) ?? null,
+    minTechnicians:
+      row.min_technicians === null || row.min_technicians === undefined
+        ? null
+        : Number(row.min_technicians),
+    linkedName: (row.linked_name as string | null) ?? null,
+    linkedJointMinutes:
+      row.linked_joint_minutes === null || row.linked_joint_minutes === undefined
+        ? null
+        : Number(row.linked_joint_minutes),
+    linkedMinTechnicians:
+      row.linked_min_technicians === null || row.linked_min_technicians === undefined
+        ? null
+        : Number(row.linked_min_technicians),
     visits: visitsByUnit.get(row.id as number) ?? [],
     pendencies: pendenciesByUnit.get(row.id as number) ?? [],
   }));
@@ -224,5 +244,26 @@ export async function loadProposals(): Promise<CorrectiveProposal[]> {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     createdByName: (row.created_by_name as string | null) ?? null,
+  }));
+}
+
+export async function loadLinkedEntities(): Promise<LinkedEntity[]> {
+  const rows = (await query(
+    `SELECT le.group_key, le.name, le.joint_minutes, le.min_technicians,
+            COALESCE(array_agg(un.id ORDER BY un.sort_order, un.id)
+                     FILTER (WHERE un.id IS NOT NULL), '{}') AS unit_ids
+       FROM linked_entities le
+       LEFT JOIN units un ON un.linked_group = le.group_key AND un.active = TRUE
+      GROUP BY le.group_key, le.name, le.joint_minutes, le.min_technicians
+      ORDER BY le.name ASC`,
+  )) as Row[];
+  return rows.map((row) => ({
+    key: row.group_key as string,
+    name: row.name as string,
+    jointMinutes:
+      row.joint_minutes === null ? null : Number(row.joint_minutes),
+    minTechnicians:
+      row.min_technicians === null ? null : Number(row.min_technicians),
+    unitIds: (row.unit_ids as number[] | null) ?? [],
   }));
 }

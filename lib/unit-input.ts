@@ -13,6 +13,8 @@ export interface UnitInput {
   frequencyMonths: number;
   serviceType: string | null;
   serviceMinutes: number | null;
+  minTechnicians: number | null;
+  linkedGroup: string | null;
   bestTime: string | null;
   contactName: string | null;
   contactPhone: string | null;
@@ -49,6 +51,14 @@ export function parseUnitInput(
     }
   }
 
+  let minTechnicians: number | null = null;
+  if (body.minTechnicians !== null && body.minTechnicians !== undefined && body.minTechnicians !== "") {
+    minTechnicians = Number(body.minTechnicians);
+    if (!Number.isInteger(minTechnicians) || minTechnicians < 1 || minTechnicians > 20) {
+      return { error: "A equipe mínima precisa ser de 1 a 20 técnicos." };
+    }
+  }
+
   return {
     data: {
       name,
@@ -62,6 +72,8 @@ export function parseUnitInput(
       frequencyMonths,
       serviceType: cleanText(body.serviceType, 160),
       serviceMinutes,
+      minTechnicians,
+      linkedGroup: cleanText(body.linkedGroup, 80),
       bestTime: cleanText(body.bestTime, 80),
       contactName: cleanText(body.contactName, 120),
       contactPhone: cleanText(body.contactPhone, 40),
@@ -84,6 +96,8 @@ export function unitInputParams(data: UnitInput): unknown[] {
     data.frequencyMonths,
     data.serviceType,
     data.serviceMinutes,
+    data.minTechnicians,
+    data.linkedGroup,
     data.bestTime,
     data.contactName,
     data.contactPhone,

@@ -54,6 +54,20 @@
  *   agrupamento fica fora do automático e o aviso na tela diz o
  *   porquê (edição manual continua livre, com alerta visual quando
  *   estoura o horário).
+ * - Equipe mínima (2026-12-30): bombas+alarme = 2 técnicos;
+ *   alarme apenas = 2 técnicos (um aciona os dispositivos enquanto
+ *   o outro monitora a central); bombas apenas = 1 técnico.
+ * - Entidade vinculada / visita única (2026-12-30, configurável
+ *   na tela em "Exceções e vínculos", sem código): unidades do
+ *   mesmo `linked_group` são basicamente a mesma entidade; a visita
+ *   única contabiliza para todos os cadastros, com tempo conjunto
+ *   editável (padrão: maior tempo individual — não é a soma) e
+ *   equipe mínima editável (padrão 2). Quando a visita única não
+ *   for possível (técnicos insuficientes, tempo conjunto não cabe
+ *   no horário comercial), o planejamento separa em dias
+ *   diferentes e avisa que separou e por quê, sem gerar revisita
+ *   de unidade individual. Tempo e equipe individuais também são
+ *   editáveis por unidade e prevalecem sobre as médias do tipo.
  * - Regenerar com itens manuais no mês (2026-12-29): o sistema
  *   PERGUNTA se mantém ou descarta os ajustes manuais daquele mês
  *   (modal na tela; API exige o modo). Sem escolha explícita, nada
@@ -62,7 +76,9 @@
 
 import type { PoolClient } from "pg";
 import {
+  addWorkingMinutes,
   dayTeamSchedules,
+  formatClock,
   PERIOD_WINDOW_MINUTES,
   simulateTeamTasks,
   VISIT_DAY_MINUTES,
@@ -84,6 +100,15 @@ export interface PlanUnit {
   routeNote: string | null;
   /** Unidade pesada: muitos dispositivos, visita mais demorada. */
   heavy?: boolean;
+  /** Entidade vinculada: mesmo valor = visita única p/ todos. */
+  linkedGroup?: string | null;
+  /** Equipe mínima própria da unidade; null = regra do tipo. */
+  minTechnicians?: number | null;
+  linkedName?: string | null;
+  /** Tempo conjunto da visita única; null = maior individual. */
+  linkedJointMinutes?: number | null;
+  /** Equipe mínima da visita vinculada; null = 2. */
+  linkedMinTechnicians?: number | null;
   /** Última visita registrada (AAAA-MM-DD) ou null. */
   lastVisitDate: string | null;
   /** Já tem visita registrada no mês planejado. */
@@ -119,6 +144,9 @@ export interface PlanOptions {
   /** Técnicos disponíveis por data (AAAA-MM-DD); sem registro, usa
    * a capacidade padrão do mês. Editável dia a dia (falta/férias). */
   dayTechnicians?: Map<string, number>;
+  /** Dia/período onde um item manual do par vinculado já está:
+   * a unidade parceira automática entra no mesmo dia/período. */
+  manualLinkedSlots?: Map<string, { date: string; period: AgendaPeriod }>;
 }
 
 export interface PlanResult {
@@ -130,6 +158,8 @@ export interface PlanResult {
   /** Agrupamentos fora do automático por não caberem no horário
    * comercial (08:00–16:24) em nenhum dia útil até o dia 15. */
   unscheduledGroups: string[];
+  /** Avisos de entidade vinculada separada (fallback) e por quê. */
+  linkedPairWarnings: string[];
   /** Unidades planejadas na primeira semana (primeiros 5 dias úteis). */
   firstWeekUnits: number;
   /** Unidades depois da primeira semana (ainda na janela, em geral). */
@@ -170,38 +200,86 @@ export function estimatedServiceMinutes(unit: {
 }
 /**
  * Equipe mínima da visita (regra de Misael em 2026-12-30):
- * "Casa de Bombas + Central de Alarme" exige no mínimo 2 técnicos;
- * "Apenas Casa de Bombas" pode ser 1 técnico. "Apenas Central de
- * Alarme" não foi especificado: premissa declarada de 1 técnico
- * (fácil de mudar aqui se ele corrigir).
+ * "Casa de Bombas + Central de Alarme" exige 2 técnicos;
+ * "Apenas Central de Alarme" também exige 2 (um aciona os
+ * dispositivos enquanto o outro monitora a central);
+ * "Apenas Casa de Bombas" pode ser 1 técnico.
  */
 export function minimumTechnicians(unit: {
   serviceType: string | null;
+  minTechnicians?: number | null;
 }): number {
+  if (unit.minTechnicians) return unit.minTechnicians;
   const type = (unit.serviceType ?? "").toLowerCase();
-  return type.includes("alarme") && type.includes("bomba") ? 2 : 1;
+  return type.includes("alarme") ? 2 : 1;
+}
+
+/** Tempo conjunto da visita única: o editado na entidade vinculada
+ * ou, sem edição, o maior tempo individual (premissa declarada —
+ * a visita única contabiliza para todos, não é a soma). */
+export function linkedJointMinutes(units: {
+  serviceMinutes: number | null;
+  serviceType: string | null;
+  heavy?: boolean;
+  linkedJointMinutes?: number | null;
+}[]): number {
+  const edited = units.find((u) => u.linkedJointMinutes != null)?.linkedJointMinutes;
+  if (edited != null) return edited;
+  return Math.max(...units.map((u) => estimatedServiceMinutes(u)));
+}
+
+/** Equipe mínima da visita vinculada: a editada ou 2. */
+export function linkedMinTechnicians(units: {
+  linkedMinTechnicians?: number | null;
+}[]): number {
+  return units.find((u) => u.linkedMinTechnicians != null)?.linkedMinTechnicians ?? 2;
 }
 
 /** Tarefas de um conjunto de unidades do mesmo agrupamento/período:
  * deslocamento uma vez (equipe da rota) + cada unidade inteira com
- * sua equipe mínima — unidade nunca é dividida (sem revisita). */
+ * sua equipe mínima — unidade nunca é dividida (sem revisita).
+ * Unidades da mesma entidade vinculada presentes juntas viram UMA
+ * tarefa de visita única (tempo conjunto, equipe da visita
+ * vinculada): a visita contabiliza para todos os cadastros. */
 export function groupTasks(
   units: {
     serviceMinutes: number | null;
     serviceType: string | null;
     heavy?: boolean;
     routeNote: string | null;
+    minTechnicians?: number | null;
+    linkedGroup?: string | null;
+    linkedJointMinutes?: number | null;
+    linkedMinTechnicians?: number | null;
   }[],
 ): TeamTask[] {
   if (units.length === 0) return [];
   const travel = Math.max(...units.map((u) => travelMinutes(u.routeNote)));
-  const routeTeam = Math.max(...units.map((u) => minimumTechnicians(u)));
+  const linkedSets = new Map<string, typeof units>();
+  for (const unit of units) {
+    if (!unit.linkedGroup) continue;
+    const list = linkedSets.get(unit.linkedGroup) ?? [];
+    list.push(unit);
+    linkedSets.set(unit.linkedGroup, list);
+  }
+  const jointSets = [...linkedSets.values()].filter((list) => list.length >= 2);
+  const jointUnitSet = new Set(jointSets.flat());
+  const routeTeam = Math.max(
+    ...units.map((u) => minimumTechnicians(u)),
+    ...jointSets.map((list) => linkedMinTechnicians(list)),
+  );
   return [
     { minutes: travel, technicians: routeTeam },
-    ...units.map((u) => ({
-      minutes: estimatedServiceMinutes(u),
-      technicians: minimumTechnicians(u),
+    ...jointSets.map((list) => ({
+      minutes: linkedJointMinutes(list),
+      technicians: linkedMinTechnicians(list),
     })),
+    ...units
+      .filter((u) => !jointUnitSet.has(u))
+      .map((u) => ({
+        minutes: estimatedServiceMinutes(u),
+        technicians: minimumTechnicians(u),
+      })),
   ];
 }
 
@@ -358,6 +436,10 @@ interface GroupPlan {
   minTechnicians: number;
   period: AgendaPeriod | null;
   firstSortOrder: number;
+  /** Entidade vinculada (visita única); separação só como fallback avisado. */
+  linkedGroup: string | null;
+  /** Dia/período manual do parceiro, quando houver. */
+  manualSlot: { date: string; period: AgendaPeriod } | null;
 }
 
 /**
@@ -387,8 +469,93 @@ export function planMonth(
     return addMonthsIso(unit.lastVisitDate, unit.frequencyMonths) <= monthEnd;
   });
 
+  const referenceTechnicians = Math.max(
+    1,
+    Math.floor(options.capacityCollaborators ?? 2) || 1,
+  );
+  const groups: GroupPlan[] = [];
+  const buildGroup = (
+    key: string,
+    routeGroup: string,
+    chunk: PlanUnit[],
+    linkedGroup: string | null,
+    manualSlot: { date: string; period: AgendaPeriod } | null,
+  ): GroupPlan => {
+    const travel = Math.max(...chunk.map((u) => travelMinutes(u.routeNote)));
+    const isJointVisit = linkedGroup !== null && chunk.length >= 2;
+    const service = isJointVisit
+      ? linkedJointMinutes(chunk)
+      : chunk.reduce((sum, u) => sum + estimatedServiceMinutes(u), 0);
+    // Parceiro manual já representa a visita única (deslocamento +
+    // tempo conjunto contados na ocupação manual): a parceira
+    // automática entra no mesmo dia sem carga extra.
+    const joinsManualJointVisit =
+      linkedGroup !== null && manualSlot !== null && chunk.length === 1;
+    const tasks = joinsManualJointVisit
+      ? []
+      : manualSlot
+        ? groupTasks(chunk).slice(1)
+        : groupTasks(chunk);
+    return {
+      key,
+      routeGroup,
+      units: chunk,
+      loadMinutes: joinsManualJointVisit
+        ? 0
+        : (manualSlot ? 0 : travel) + service,
+      tasks,
+      minTechnicians: isJointVisit || joinsManualJointVisit
+        ? linkedMinTechnicians(chunk)
+        : Math.max(...chunk.map((u) => minimumTechnicians(u))),
+      period: manualSlot?.period ?? preferredPeriod(chunk),
+      firstSortOrder: Math.min(...chunk.map((u) => u.sortOrder)),
+      linkedGroup,
+      manualSlot,
+    };
+  };
+  const makeGroup = (
+    key: string,
+    routeGroup: string,
+    chunk: PlanUnit[],
+    linkedGroup: string | null,
+    manualSlot: { date: string; period: AgendaPeriod } | null,
+  ) => {
+    groups.push(buildGroup(key, routeGroup, chunk, linkedGroup, manualSlot));
+  };
+
+  // Entidade vinculada (2026-12-30): unidades com o mesmo
+  // linked_group são a mesma entidade — visita única com tempo
+  // conjunto contabilizando para todos. Só separa (fallback, com
+  // aviso) quando a visita única não for possível no mês.
+  const linkedSets = new Map<string, PlanUnit[]>();
+  for (const unit of eligible) {
+    if (!unit.linkedGroup) continue;
+    const list = linkedSets.get(unit.linkedGroup) ?? [];
+    list.push(unit);
+    linkedSets.set(unit.linkedGroup, list);
+  }
+  const linkedUnitIds = new Set<number>();
+  for (const [linkedGroup, linkedUnits] of linkedSets) {
+    const manualSlot = options.manualLinkedSlots?.get(linkedGroup) ?? null;
+    // Uma unidade só, sem parceiro manual: parceiro já visitado no
+    // mês; segue o fluxo normal do agrupamento.
+    if (linkedUnits.length < 2 && !manualSlot) continue;
+    const sorted = [...linkedUnits].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
+    );
+    for (const unit of sorted) linkedUnitIds.add(unit.id);
+    makeGroup(
+      `vinculado:${linkedGroup}`,
+      sorted[0].routeGroup,
+      sorted,
+      linkedGroup,
+      manualSlot,
+    );
+  }
+
   const byGroup = new Map<string, PlanUnit[]>();
   for (const unit of eligible) {
+    if (linkedUnitIds.has(unit.id)) continue;
     const list = byGroup.get(unit.routeGroup) ?? [];
     list.push(unit);
     byGroup.set(unit.routeGroup, list);
@@ -399,11 +566,7 @@ export function planMonth(
   // mínima de cada unidade e os técnicos padrão do mês, não termina
   // até as 16:24, ele é repartido na ordem cadastrada em partes que
   // cabem — cada unidade sempre inteira num único dia/período.
-  const referenceTechnicians = Math.max(
-    1,
-    Math.floor(options.capacityCollaborators ?? 2) || 1,
-  );
-  const groups: GroupPlan[] = [];
+  // Entidade vinculada não entra nesta repartição (fallback é por unidade, com aviso).
   for (const [routeGroup, groupUnits] of byGroup.entries()) {
     const sorted = [...groupUnits].sort(
       (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
@@ -424,21 +587,13 @@ export function planMonth(
     }
     if (current.length > 0) chunks.push(current);
     chunks.forEach((chunk, index) => {
-      const travel = Math.max(...chunk.map((u) => travelMinutes(u.routeNote)));
-      const service = chunk.reduce(
-        (sum, u) => sum + estimatedServiceMinutes(u),
-        0,
-      );
-      groups.push({
-        key: chunks.length > 1 ? `${routeGroup}#${index + 1}` : routeGroup,
+      makeGroup(
+        chunks.length > 1 ? `${routeGroup}#${index + 1}` : routeGroup,
         routeGroup,
-        units: chunk,
-        loadMinutes: travel + service,
-        tasks: groupTasks(chunk),
-        minTechnicians: Math.max(...chunk.map((u) => minimumTechnicians(u))),
-        period: preferredPeriod(chunk),
-        firstSortOrder: Math.min(...chunk.map((u) => u.sortOrder)),
-      });
+        chunk,
+        null,
+        null,
+      );
     });
   }
   groups.sort((a, b) => a.firstSortOrder - b.firstSortOrder);
@@ -449,6 +604,7 @@ export function planMonth(
       warning: null,
       overflowGroups: 0,
       unscheduledGroups: [],
+      linkedPairWarnings: [],
       firstWeekUnits: 0,
       outsideFirstWeekUnits: 0,
       windowUnits: 0,
@@ -474,6 +630,7 @@ export function planMonth(
         "manualmente ou gere o planejamento do próximo mês.",
       overflowGroups: groups.length,
       unscheduledGroups: groups.map((g) => g.routeGroup),
+      linkedPairWarnings: [],
       firstWeekUnits: 0,
       outsideFirstWeekUnits: 0,
       windowUnits: 0,
@@ -500,7 +657,12 @@ export function planMonth(
 
   // Período preferido de cada grupo: best_time, senão pesados de manhã
   // e o restante alternando manhã/tarde.
-  const byLoad = [...groups].sort((a, b) => b.loadMinutes - a.loadMinutes);
+  const byLoad = [...groups].sort((a, b) => {
+    // Par vinculado primeiro (indivisível; parceiro manual tem dia
+    // fixo), depois do mais pesado para o mais leve.
+    const rank = (g: GroupPlan) => (g.manualSlot ? 0 : g.linkedGroup ? 1 : 2);
+    return rank(a) - rank(b) || b.loadMinutes - a.loadMinutes;
+  });
   const heavyGroups = new Set(
     byLoad.slice(0, Math.ceil(byLoad.length / 4)).map((g) => g.key),
   );
@@ -554,11 +716,18 @@ export function planMonth(
     { date: string; period: AgendaPeriod; tier: number }
   >();
   const unscheduledGroups: string[] = [];
-
-  for (const group of byLoad) {
+  const separatedLinked: { group: GroupPlan; reason: string }[] = [];
+  const queue = [...byLoad];
+  for (let queueIndex = 0; queueIndex < queue.length; queueIndex++) {
+    const group = queue[queueIndex];
     const preferred = preferredByGroup.get(group.key) as AgendaPeriod;
-    const periods: AgendaPeriod[] =
-      preferred === "manha" ? ["manha", "tarde"] : ["tarde", "manha"];
+    // Par vinculado com parceiro manual: só o dia/período do parceiro.
+    const periods: AgendaPeriod[] = group.manualSlot
+      ? [group.manualSlot.period]
+      : preferred === "manha"
+        ? ["manha", "tarde"]
+        : ["tarde", "manha"];
+    const candidateDays = group.manualSlot ? [group.manualSlot.date] : days;
     let best: {
       date: string;
       period: AgendaPeriod;
@@ -566,7 +735,7 @@ export function planMonth(
       score: number;
     } | null = null;
 
-    for (const date of days) {
+    for (const date of candidateDays) {
       const dayGroups = groupsPerDay.get(date) ?? 0;
       for (const period of periods) {
         const slot = occupancy.get(`${date}:${period}`) ?? {
@@ -584,7 +753,7 @@ export function planMonth(
         // que o automático não empilha mais carga naquele dia.
         // Técnicos disponíveis NESTE dia (editável dia a dia;
         // padrão = capacidade do mês) e equipe mínima do grupo:
-        // bombas+alarme nunca cai em dia com menos de 2 técnicos.
+        // unidade com alarme nunca cai em dia com menos de 2 técnicos.
         const dayTechnicians = Math.max(
           0,
           Math.floor(options.dayTechnicians?.get(date) ?? capacity) || 0,
@@ -654,7 +823,7 @@ export function planMonth(
           (period === preferred ? 0 : 100_000) +
           ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
           resultingUnits * 100 +
-          days.indexOf(date) * 20_000;
+          Math.max(0, days.indexOf(date)) * 20_000;
         if (!best || score < best.score) {
           best = { date, period, tier, score };
         }
@@ -666,6 +835,35 @@ export function planMonth(
       // Não coube no horário comercial em nenhum dia útil até o
       // dia 15: não agenda fora do horário; avisa e deixa para
       // edição manual / mais colaboradores.
+      if (group.linkedGroup && (group.units.length >= 2 || group.manualSlot)) {
+        // Fallback da entidade vinculada: visita única impossível
+        // neste mês — separa em dias diferentes, com aviso, sem
+        // gerar revisita de unidade individual.
+        const candidateTechs = (group.manualSlot
+          ? [group.manualSlot.date]
+          : days
+        ).map((date) =>
+          Math.max(0, Math.floor(options.dayTechnicians?.get(date) ?? capacity) || 0),
+        );
+        const reason = group.manualSlot
+          ? `o parceiro já está planejado manualmente em ${group.manualSlot.date.split("-").reverse().join("/")} e a visita única não coube nesse dia com os técnicos disponíveis`
+          : Math.max(...candidateTechs) < group.minTechnicians
+            ? `técnicos insuficientes em todos os dias da janela (visita única exige ${group.minTechnicians})`
+            : `o tempo conjunto da visita única não coube no horário comercial em nenhum dia da janela com os técnicos disponíveis`;
+        separatedLinked.push({ group, reason });
+        const singles = group.units.map((unit) =>
+          buildGroup(
+            `vinculado-separado:${group.linkedGroup}:${unit.id}`,
+            unit.routeGroup,
+            [unit],
+            null,
+            null,
+          ),
+        );
+        queue.splice(queueIndex + 1, 0, ...singles);
+        groups.push(...singles);
+        continue;
+      }
       unscheduledGroups.push(group.routeGroup);
       continue;
     }
@@ -736,14 +934,38 @@ export function planMonth(
         "nela sem estourar o dia. Edição manual continua livre.",
     );
   }
-  if (unscheduledGroups.length > 0) {
+  // Entidade vinculada separada (fallback): aviso explícito de
+  // que separou e por quê, com o caminho de ajuste na tela.
+  const linkedPairWarnings: string[] = [];
+  const fmtDuration = (minutes: number) =>
+    minutes % 60 === 0
+      ? `${minutes / 60}h`
+      : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
+  for (const { group, reason } of separatedLinked) {
+    const names = group.units.map((u) => u.name).join(" + ");
+    const entityName = group.units[0]?.linkedName ?? names;
+    linkedPairWarnings.push(
+      `Entidade vinculada ${entityName} (${names}) foi separada ` +
+        `em dias diferentes neste mês: ${reason}. A visita única ` +
+        `seria de ${fmtDuration(linkedJointMinutes(group.units))} ` +
+        `com equipe mínima de ${linkedMinTechnicians(group.units)} ` +
+        `técnicos, contabilizando para todos os cadastros. Para ` +
+        `voltar à visita única, ajuste o tempo conjunto/equipe em ` +
+        `"Exceções e vínculos" ou os técnicos de um dia e gere o ` +
+        `planejamento de novo.`,
+    );
+  }
+  warningParts.push(...linkedPairWarnings);
+  const unscheduledPlain = unscheduledGroups;
+  if (unscheduledPlain.length > 0) {
     warningParts.push(
-      `${unscheduledGroups.join(", ")} não coube` +
-        (unscheduledGroups.length > 1 ? "ram" : "") +
+      `${unscheduledPlain.join(", ")} não coube` +
+        (unscheduledPlain.length > 1 ? "ram" : "") +
         ` no horário comercial das visitas (08:00–${Math.floor(WORK_HOURS.workdayEnd / 60)}:${String(WORK_HOURS.workdayEnd % 60).padStart(2, "0")}, ` +
         "com almoço 12:00–13:00) em nenhum dia útil até o dia 15 " +
         "com os técnicos disponíveis de cada dia e a equipe mínima " +
-        "de cada unidade (bombas+alarme exige 2 técnicos), então " +
+        "de cada unidade (bombas+alarme e alarme apenas exigem 2 " +
+        "técnicos; bombas apenas, 1), então " +
         "ficou fora do planejamento automático para não gerar " +
         "revisita. Aumente os técnicos de algum dia ou adicione " +
         "manualmente.",
@@ -786,6 +1008,7 @@ export function planMonth(
     warning,
     overflowGroups,
     unscheduledGroups,
+    linkedPairWarnings,
     firstWeekUnits,
     outsideFirstWeekUnits,
     windowUnits,
@@ -819,7 +1042,9 @@ async function loadPlanUnits(
   const { rows } = await client.query(
     `SELECT un.id, un.name, un.route_group, un.sort_order,
             un.frequency_months, un.service_minutes, un.service_type, un.best_time,
-            un.route_note, un.heavy,
+            un.route_note, un.heavy, un.linked_group, un.min_technicians,
+            le.name AS linked_name, le.joint_minutes AS linked_joint_minutes,
+            le.min_technicians AS linked_min_technicians,
             (SELECT MAX(v.visit_date) FROM visits v
               WHERE v.unit_id = un.id) AS last_visit,
             EXISTS (
@@ -829,6 +1054,7 @@ async function loadPlanUnits(
                  AND v.visit_date <= $2::date
             ) AS visited_in_month
        FROM units un
+       LEFT JOIN linked_entities le ON le.group_key = un.linked_group
       WHERE un.active = TRUE
       ORDER BY un.sort_order ASC, un.id ASC`,
     [start, end],
@@ -845,6 +1071,20 @@ async function loadPlanUnits(
     bestTime: (row.best_time as string | null) ?? null,
     routeNote: (row.route_note as string | null) ?? null,
     heavy: Boolean(row.heavy),
+    linkedGroup: (row.linked_group as string | null) ?? null,
+    minTechnicians:
+      row.min_technicians === null || row.min_technicians === undefined
+        ? null
+        : Number(row.min_technicians),
+    linkedName: (row.linked_name as string | null) ?? null,
+    linkedJointMinutes:
+      row.linked_joint_minutes === null || row.linked_joint_minutes === undefined
+        ? null
+        : Number(row.linked_joint_minutes),
+    linkedMinTechnicians:
+      row.linked_min_technicians === null || row.linked_min_technicians === undefined
+        ? null
+        : Number(row.linked_min_technicians),
     lastVisitDate: row.last_visit ? toDateOnly(row.last_visit) : null,
     visitedInMonth: Boolean(row.visited_in_month),
   }));
@@ -882,6 +1122,7 @@ export async function generatePlanInTx(
   warning: string | null;
   overflowGroups: number;
   unscheduledGroups: string[];
+  linkedPairWarnings: string[];
   firstWeekUnits: number;
   outsideFirstWeekUnits: number;
   windowUnits: number;
@@ -897,11 +1138,18 @@ export async function generatePlanInTx(
     service_type: string | null;
     route_note: string | null;
     heavy: boolean | null;
+    linked_group: string | null;
+    min_technicians: number | null;
+    linked_joint_minutes: number | null;
+    linked_min_technicians: number | null;
   }>(
     `SELECT a.unit_id, a.planned_date, a.period,
-            un.route_group, un.service_minutes, un.service_type, un.route_note, un.heavy
+            un.route_group, un.service_minutes, un.service_type, un.route_note, un.heavy, un.linked_group,
+            un.min_technicians, le.joint_minutes AS linked_joint_minutes,
+            le.min_technicians AS linked_min_technicians
        FROM agenda_items a
        JOIN units un ON un.id = a.unit_id
+       LEFT JOIN linked_entities le ON le.group_key = un.linked_group
       WHERE a.planned_date >= $1::date AND a.planned_date <= $2::date
         AND a.source = 'manual'`,
     [start, end],
@@ -914,6 +1162,7 @@ export async function generatePlanInTx(
   const manualOccupancy = new Map<string, SlotOccupancy>();
   const manualGroupsPerDay = new Map<string, number>();
   const seenManualGroup = new Set<string>();
+  const seenManualLinked = new Set<string>();
   for (const row of discardManual ? [] : manual.rows) {
     const date = toDateOnly(row.planned_date);
     const key = `${date}:${row.period}`;
@@ -924,16 +1173,24 @@ export async function generatePlanInTx(
       tasks: [],
     };
     slot.units += 1;
-    const service = estimatedServiceMinutes({
+    // Visita única manual: tempo conjunto contado uma vez só.
+    const linkedKey = row.linked_group ? `${key}:vinculado:${row.linked_group}` : null;
+    const isJointRepeat = linkedKey !== null && seenManualLinked.has(linkedKey);
+    if (linkedKey) seenManualLinked.add(linkedKey);
+    const service = isJointRepeat
+      ? 0
+      : row.linked_group && row.linked_joint_minutes !== null
+        ? Number(row.linked_joint_minutes)
+        : estimatedServiceMinutes({
       serviceMinutes:
         row.service_minutes === null ? null : Number(row.service_minutes),
       serviceType: row.service_type,
-      heavy: Boolean(row.heavy),
-    });
+          heavy: Boolean(row.heavy),
+        });
     slot.minutes += service;
     slot.tasks = [
       ...(slot.tasks ?? []),
-      { minutes: service, technicians: minimumTechnicians({ serviceType: row.service_type }) },
+      { minutes: service, technicians: row.linked_group && !isJointRepeat ? (row.linked_min_technicians ?? 2) : minimumTechnicians({ serviceType: row.service_type, minTechnicians: row.min_technicians }) },
     ];
     const groupKey = `${key}:${row.route_group}`;
     if (!seenManualGroup.has(groupKey)) {
@@ -941,12 +1198,30 @@ export async function generatePlanInTx(
       slot.routes += 1;
       slot.minutes += travelMinutes(row.route_note);
       slot.tasks = [
-        { minutes: travelMinutes(row.route_note), technicians: minimumTechnicians({ serviceType: row.service_type }) },
+        { minutes: travelMinutes(row.route_note), technicians: minimumTechnicians({ serviceType: row.service_type, minTechnicians: row.min_technicians }) },
         ...(slot.tasks ?? []),
       ];
       manualGroupsPerDay.set(date, (manualGroupsPerDay.get(date) ?? 0) + 1);
     }
     manualOccupancy.set(key, slot);
+  }
+
+  // Entidade vinculada com item manual: a parceira automática
+  // entra no mesmo dia/período do item manual (visita única); se
+  // não couber, fallback separa com aviso.
+  const manualLinkedSlots = new Map<
+    string,
+    { date: string; period: AgendaPeriod }
+  >();
+  if (!discardManual) {
+    for (const row of manual.rows) {
+      if (row.linked_group && !manualLinkedSlots.has(row.linked_group)) {
+        manualLinkedSlots.set(row.linked_group, {
+          date: toDateOnly(row.planned_date),
+          period: row.period === "tarde" ? "tarde" : "manha",
+        });
+      }
+    }
   }
 
   // Nº de colaboradores: só parâmetro de capacidade (sem nomes),
@@ -1000,6 +1275,7 @@ export async function generatePlanInTx(
     manualOccupancy,
     manualGroupsPerDay,
     dayTechnicians,
+    manualLinkedSlots,
   });
   for (const item of planned.items) {
     await client.query(
@@ -1017,6 +1293,7 @@ export async function generatePlanInTx(
     warning: planned.warning,
     overflowGroups: planned.overflowGroups,
     unscheduledGroups: planned.unscheduledGroups,
+    linkedPairWarnings: planned.linkedPairWarnings,
     firstWeekUnits: planned.firstWeekUnits,
     outsideFirstWeekUnits: planned.outsideFirstWeekUnits,
     windowUnits: planned.windowUnits,

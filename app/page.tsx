@@ -6,6 +6,7 @@ import { AuthForm, ConfigScreen } from "@/components/AuthScreens";
 import { UnitDetail } from "@/components/UnitDetail";
 import { EMPTY_UNIT_FORM, UnitForm, type UnitFormValues } from "@/components/UnitForm";
 import { UsersPanel } from "@/components/UsersPanel";
+import { LinkedEntitiesPanel } from "@/components/LinkedEntitiesPanel";
 import { PrintBoard } from "@/components/PrintBoard";
 import { UnitsMap } from "@/components/UnitsMap";
 import { generatePrintMapImage, groupOrder } from "@/lib/map";
@@ -166,6 +167,7 @@ export default function HomePage() {
   } | null>(null);
   const [ncFocusUnitId, setNcFocusUnitId] = useState<number | null>(null);
   const [showUsers, setShowUsers] = useState(false);
+  const [showLinked, setShowLinked] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [printMapUrl, setPrintMapUrl] = useState<string | null>(null);
@@ -328,6 +330,7 @@ export default function HomePage() {
 
   const today = useMemo(() => new Date(), []);
   const units = useMemo(() => state?.units ?? [], [state]);
+  const linkedEntities = useMemo(() => state?.linkedEntities ?? [], [state]);
 
   const visibleUnits = useMemo(() => {
     const term = normalize(search.trim());
@@ -676,7 +679,7 @@ export default function HomePage() {
           severity: "red" as const,
           icon: ICONS.users,
           title: "Equipe mínima na agenda",
-          description: `${agendaRisk.teamViolations} visita${agendaRisk.teamViolations > 1 ? "s" : ""} de bombas + alarme em dia com menos de 2 técnicos — risco de revisita.`,
+          description: `${agendaRisk.teamViolations} visita${agendaRisk.teamViolations > 1 ? "s" : ""} com central de alarme em dia com menos de 2 técnicos — risco de revisita.`,
           target: "agenda" as View,
         }]
       : []),
@@ -826,6 +829,10 @@ export default function HomePage() {
                   <button type="button" className="nav-item" onClick={() => setShowUsers(true)}>
                     <Icon d={ICONS.users} />
                     <span className="min-w-0 flex-1 truncate">Usuários</span>
+                  </button>
+                  <button type="button" className="nav-item" onClick={() => setShowLinked(true)}>
+                    <Icon d={ICONS.users} />
+                    <span className="min-w-0 flex-1 truncate">Exceções e vínculos</span>
                   </button>
                 </li>
                 <li>
@@ -1362,6 +1369,13 @@ export default function HomePage() {
                 >
                   {preparingPrint ? "Preparando mapa…" : "Imprimir mapa/quadro"}
                 </button>
+                <button
+                  className="btn max-[640px]:flex-[1_1_calc(50%-6px)]"
+                  type="button"
+                  onClick={() => setShowLinked(true)}
+                >
+                  Exceções e vínculos
+                </button>
                 {user.isAdmin && (
                   <>
                     <a className={`btn max-[640px]:flex-[1_1_calc(50%-6px)] ${embedded ? "" : "lg:hidden"}`} href="/api/export" download>
@@ -1763,6 +1777,8 @@ export default function HomePage() {
         <UnitDetail
           unit={selected}
           groups={allGroupNames}
+          linkedEntities={linkedEntities}
+          allUnits={units}
           ncs={allNcs.filter((nc) => nc.unitId === selected.id)}
           onClose={() => setSelectedId(null)}
           onChanged={refresh}
@@ -1786,12 +1802,22 @@ export default function HomePage() {
             <UnitForm
               initial={EMPTY_UNIT_FORM}
               groups={allGroupNames}
+              linkedEntities={linkedEntities}
               submitLabel="Adicionar"
               onSubmit={addUnit}
               onCancel={() => setAdding(false)}
             />
           </div>
         </div>
+      )}
+
+      {showLinked && (
+        <LinkedEntitiesPanel
+          units={units}
+          linkedEntities={linkedEntities}
+          onClose={() => setShowLinked(false)}
+          onChanged={refresh}
+        />
       )}
 
       {showUsers && user.isAdmin && (

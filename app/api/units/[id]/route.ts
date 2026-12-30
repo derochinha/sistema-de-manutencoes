@@ -24,9 +24,10 @@ export async function PATCH(
       `UPDATE units SET
          name = $1, client = $2, legal_name = $3, cnpj = $4, address = $5,
          city = $6, route_group = $7, route_note = $8, frequency_months = $9,
-         service_type = $10, service_minutes = $11, best_time = $12,
-         contact_name = $13, contact_phone = $14, notes = $15, active = $16
-       WHERE id = $17
+         service_type = $10, service_minutes = $11, min_technicians = $12,
+         linked_group = $13, best_time = $14,
+         contact_name = $15, contact_phone = $16, notes = $17, active = $18
+       WHERE id = $19
        RETURNING id`,
       [...unitInputParams(parsed.data), id],
     );

@@ -19,6 +19,8 @@ export interface SeedUnit {
   heavy: boolean;
   /** Tempo de atendimento cadastrado (min); null = média do tipo. */
   serviceMinutes: number | null;
+  /** Par vinculado (mesmo endereço/ida): sempre no mesmo dia. */
+  linkedGroup: string | null;
 }
 
 /**
@@ -55,6 +57,7 @@ function exemplo(
     serviceMinutes: EXCLUSIVE_UNITS.includes(name)
       ? EXCLUSIVE_SERVICE_MINUTES
       : null,
+    linkedGroup: LINKED_GROUPS[name] ?? null,
   };
 }
 
@@ -72,6 +75,19 @@ export const EXCLUSIVE_UNITS = [
   "Shopping Modelo",
 ];
 export const EXCLUSIVE_SERVICE_MINUTES = 240;
+
+/** Par vinculado fictício: os dois galpões ficam na mesma via e
+ * ocorrem sempre no mesmo dia, na mesma ida — o planejamento nunca
+ * separa os dois. */
+export const LINKED_GROUPS: Record<string, string> = {
+  "Galpão Logístico Alfa": "galpoes",
+  "Galpão Logístico Beta": "galpoes",
+};
+
+/** Nome exibido da entidade vinculada inicial (editável na tela). */
+export const LINKED_ENTITY_NAMES: Record<string, string> = {
+  "galpoes": "Galpões Alfa + Beta (mesma via)",
+};
 
 /** Tipos de serviço fictícios de exemplo. */
 export const SERVICE_TYPES: Record<string, string> = {

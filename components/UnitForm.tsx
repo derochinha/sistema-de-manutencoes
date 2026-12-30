@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { Unit } from "@/lib/types";
+import type { LinkedEntity, Unit } from "@/lib/types";
 
 export interface UnitFormValues {
   name: string;
@@ -15,6 +15,8 @@ export interface UnitFormValues {
   frequencyMonths: number;
   serviceType: string;
   serviceMinutes: string;
+  minTechnicians: string;
+  linkedGroup: string;
   bestTime: string;
   contactName: string;
   contactPhone: string;
@@ -35,6 +37,8 @@ export function unitToFormValues(unit: Unit): UnitFormValues {
     frequencyMonths: unit.frequencyMonths,
     serviceType: unit.serviceType ?? "",
     serviceMinutes: unit.serviceMinutes?.toString() ?? "",
+    minTechnicians: unit.minTechnicians?.toString() ?? "",
+    linkedGroup: unit.linkedGroup ?? "",
     bestTime: unit.bestTime ?? "",
     contactName: unit.contactName ?? "",
     contactPhone: unit.contactPhone ?? "",
@@ -55,6 +59,8 @@ export const EMPTY_UNIT_FORM: UnitFormValues = {
   frequencyMonths: 1,
   serviceType: "",
   serviceMinutes: "",
+  minTechnicians: "",
+  linkedGroup: "",
   bestTime: "",
   contactName: "",
   contactPhone: "",
@@ -65,12 +71,13 @@ export const EMPTY_UNIT_FORM: UnitFormValues = {
 interface Props {
   initial: UnitFormValues;
   groups: string[];
+  linkedEntities?: LinkedEntity[];
   submitLabel: string;
   onSubmit: (values: UnitFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
-export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: Props) {
+export function UnitForm({ initial, groups, linkedEntities = [], submitLabel, onSubmit, onCancel }: Props) {
   const [values, setValues] = useState<UnitFormValues>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -190,14 +197,49 @@ export function UnitForm({ initial, groups, submitLabel, onSubmit, onCancel }: P
       </div>
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="field">
-          <span>Tempo de atendimento (min)</span>
+          <span>Tempo individual desta manutenção (min)</span>
           <input
             type="number"
             min={0}
             max={1440}
+            placeholder="Vazio = média do tipo"
             value={values.serviceMinutes}
             onChange={(e) => set("serviceMinutes", e.target.value)}
           />
+          <small className="text-muted">Prevalece sobre a média do tipo (bombas+alarme 2h, alarme 1h, bombas 40 min). Exceções se ajustam aqui, sem código.</small>
+        </label>
+        <label className="field">
+          <span>Equipe mínima própria (técnicos)</span>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            placeholder="Vazio = regra do tipo"
+            value={values.minTechnicians}
+            onChange={(e) => set("minTechnicians", e.target.value)}
+          />
+          <small className="text-muted">Regra do tipo: com alarme = 2, bombas apenas = 1. Preencha só se esta unidade divergir.</small>
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
+        <label className="field">
+          <span>Entidade vinculada (visita única)</span>
+          <select
+            value={values.linkedGroup}
+            onChange={(e) => set("linkedGroup", e.target.value)}
+          >
+            <option value="">Sem vínculo</option>
+            {linkedEntities.map((entity) => (
+              <option key={entity.key} value={entity.key}>
+                {entity.name}
+              </option>
+            ))}
+            {values.linkedGroup &&
+              !linkedEntities.some((e) => e.key === values.linkedGroup) && (
+                <option value={values.linkedGroup}>{values.linkedGroup}</option>
+              )}
+          </select>
+          <small className="text-muted">Mesma entidade/endereço: a visita única contabiliza para todos os cadastros vinculados. Crie/edite vínculos em “Exceções e vínculos”.</small>
         </label>
         <label className="field">
           <span>Melhor horário</span>

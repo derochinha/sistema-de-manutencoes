@@ -17,9 +17,10 @@ export async function POST(request: NextRequest) {
     const rows = await query(
       `INSERT INTO units
          (name, client, legal_name, cnpj, address, city, route_group, route_note,
-          frequency_months, service_type, service_minutes, best_time,
+          frequency_months, service_type, service_minutes, min_technicians,
+          linked_group, best_time,
           contact_name, contact_phone, notes, active, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
                (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM units))
        RETURNING id`,
       unitInputParams(parsed.data),

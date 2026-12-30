@@ -36,20 +36,48 @@ export async function POST(request: NextRequest) {
       return jsonError("Prazo do relatório do RT inválido.", 400);
     }
 
-    const visitId = await withTransaction(async (client) => {
-      const unit = await client.query("SELECT id FROM units WHERE id = $1", [unitId]);
+    const result = await withTransaction(async (client) => {
+      const unit = await client.query<{ id: number; linked_group: string | null }>(
+        "SELECT id, linked_group FROM units WHERE id = $1",
+        [unitId],
+      );
       if (!unit.rows.length) return null;
 
-      const inserted = await client.query<{ id: number }>(
-        `INSERT INTO visits
-           (unit_id, visit_date, notes, produttivo_ref, rt_report_status,
-            rt_report_due, rt_report_sent_at, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6,
-                 CASE WHEN $5 = 'enviado' THEN now() ELSE NULL END, $7)
-         RETURNING id`,
-        [unitId, visitDate, notes, produttivoRef, rtReportStatus, rtReportDue, user.id],
-      );
-      const id = inserted.rows[0].id;
+      // Entidade vinculada (visita única): confirmar a visita
+      // contabiliza para todos os cadastros vinculados — histórico
+      // e vencimento de cada um são atualizados. Relatórios de
+      // alarme e bombas continuam separados por sistema.
+      const linkedGroup = unit.rows[0].linked_group;
+      const targetIds = linkedGroup
+        ? (
+            await client.query<{ id: number }>(
+              "SELECT id FROM units WHERE linked_group = $1 AND active = TRUE ORDER BY sort_order, id",
+              [linkedGroup],
+            )
+          ).rows.map((row) => row.id)
+        : [unitId];
+      const ids: number[] = [];
+      for (const targetId of targetIds) {
+        const existing = await client.query<{ id: number }>(
+          "SELECT id FROM visits WHERE unit_id = $1 AND visit_date = $2::date ORDER BY id LIMIT 1",
+          [targetId, visitDate],
+        );
+        if (existing.rows.length) {
+          ids.push(existing.rows[0].id);
+          continue;
+        }
+        const inserted = await client.query<{ id: number }>(
+          `INSERT INTO visits
+             (unit_id, visit_date, notes, produttivo_ref, rt_report_status,
+              rt_report_due, rt_report_sent_at, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6,
+                   CASE WHEN $5 = 'enviado' THEN now() ELSE NULL END, $7)
+           RETURNING id`,
+          [targetId, visitDate, notes, produttivoRef, rtReportStatus, rtReportDue, user.id],
+        );
+        ids.push(inserted.rows[0].id);
+      }
+      const id = ids[targetIds.indexOf(unitId)] ?? ids[0];
 
       if (pendency) {
         await client.query(
@@ -58,10 +86,13 @@ export async function POST(request: NextRequest) {
           [unitId, id, pendency, user.id],
         );
       }
-      return id;
+      return { id, ids, unitIds: targetIds };
     });
 
-    if (visitId === null) return jsonError("Unidade não encontrada.", 404);
-    return NextResponse.json({ id: visitId }, { status: 201 });
+    if (result === null) return jsonError("Unidade não encontrada.", 404);
+    return NextResponse.json(
+      { id: result.id, visitIds: result.ids, unitIds: result.unitIds },
+      { status: 201 },
+    );
   });
 }

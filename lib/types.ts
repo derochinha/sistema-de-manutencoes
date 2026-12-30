@@ -62,6 +62,16 @@ export interface Unit {
   lng: number | null;
   /** Unidade pesada: muitos dispositivos, visita mais demorada. */
   heavy: boolean;
+  /** Par vinculado: unidades com o mesmo valor são sempre agendadas
+   * juntas, no mesmo dia (mesmo endereço/ida). Null = sem vínculo. */
+  linkedGroup: string | null;
+  /** Equipe mínima própria (exceção editável); null = regra do tipo. */
+  minTechnicians: number | null;
+  /** Entidade vinculada: nome, tempo conjunto da visita única e
+   * equipe mínima da visita vinculada (editáveis na tela). */
+  linkedName: string | null;
+  linkedJointMinutes: number | null;
+  linkedMinTechnicians: number | null;
   visits: Visit[];
   pendencies: Pendency[];
 }
@@ -205,9 +215,21 @@ export interface CorrectiveProposal {
   createdByName: string | null;
 }
 
+export interface LinkedEntity {
+  /** Chave do vínculo (units.linked_group). */
+  key: string;
+  name: string;
+  /** Tempo conjunto da visita única (min); null = maior tempo individual. */
+  jointMinutes: number | null;
+  /** Equipe mínima da visita vinculada; null = 2. */
+  minTechnicians: number | null;
+  unitIds: number[];
+}
+
 export interface AppState {
   user: User;
   units: Unit[];
+  linkedEntities: LinkedEntity[];
   nonconformities: Nonconformity[];
   reports: TechnicalReport[];
   proposals: CorrectiveProposal[];

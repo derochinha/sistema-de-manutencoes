@@ -3,6 +3,8 @@ import {
   EXCLUSIVE_SERVICE_MINUTES,
   EXCLUSIVE_UNITS,
   HEAVY_UNITS,
+  LINKED_ENTITY_NAMES,
+  LINKED_GROUPS,
   SEED_UNITS,
   SERVICE_TYPES,
 } from "./seed";
@@ -138,6 +140,24 @@ ALTER TABLE units ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 -- Unidade pesada (muitos dispositivos): agenda distribui com menos
 -- unidades no dia da vistoria.
 ALTER TABLE units ADD COLUMN IF NOT EXISTS heavy BOOLEAN NOT NULL DEFAULT FALSE;
+-- Par vinculado (2026-12-30): unidades com o mesmo linked_group são
+-- sempre agendadas juntas, no mesmo dia (mesmo endereço/ida).
+ALTER TABLE units ADD COLUMN IF NOT EXISTS linked_group TEXT;
+-- Equipe mínima própria por unidade (exceção editável na tela);
+-- null = regra do tipo de serviço.
+ALTER TABLE units ADD COLUMN IF NOT EXISTS min_technicians INTEGER;
+-- Entidade vinculada / visita única configurável (2026-12-30):
+-- unidades do mesmo linked_group são basicamente a mesma entidade;
+-- a visita única contabiliza para todos os cadastros, com tempo
+-- conjunto e equipe mínima editáveis pelo responsável, sem código.
+CREATE TABLE IF NOT EXISTS linked_entities (
+  group_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  joint_minutes INTEGER,
+  min_technicians INTEGER,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS agenda_items (
   id SERIAL PRIMARY KEY,
@@ -314,8 +334,8 @@ export function ensureDb(): Promise<void> {
                  (name, client, legal_name, cnpj, address, city, route_group,
                   route_note, frequency_months, service_type, contact_name,
                   contact_phone, notes, sort_order, lat, lng, heavy,
-                  service_minutes)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+                  service_minutes, linked_group)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
               [
                 unit.name,
                 unit.client,
@@ -335,6 +355,7 @@ export function ensureDb(): Promise<void> {
                 unit.lng,
                 unit.heavy,
                 unit.serviceMinutes,
+                unit.linkedGroup,
               ],
             );
           }
@@ -397,6 +418,44 @@ export function ensureDb(): Promise<void> {
             "INSERT INTO app_meta (key, value) VALUES ('exclusive_service_minutes_2026_12_30', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
+        // Par vinculado (2026-12-30): unidades do mesmo endereço
+        // ocorrem sempre no mesmo dia. Backfill uma única vez, só
+        // onde está vazio, sem sobrescrever edição manual.
+        const linkedSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'linked_groups_2026_12_30'",
+        );
+        if (!linkedSeeded.rows.length) {
+          for (const [name, linkedGroup] of Object.entries(LINKED_GROUPS)) {
+            await client.query(
+              "UPDATE units SET linked_group = $1 WHERE name = $2 AND (linked_group IS NULL OR btrim(linked_group) = '')",
+              [linkedGroup, name],
+            );
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('linked_groups_2026_12_30', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        // Entidade vinculada padrão para cada linked_group existente:
+        // tempo conjunto inicial = maior tempo individual cadastrado
+        // (premissa editável na tela — a visita única contabiliza
+        // para todos, não é a soma), equipe mínima 2. Idempotente:
+        // nunca sobrescreve edição do responsável.
+        for (const [groupKey, entityName] of Object.entries(LINKED_ENTITY_NAMES)) {
+          await client.query(
+            `INSERT INTO linked_entities (group_key, name, joint_minutes, min_technicians)
+             SELECT $1, $2, MAX(service_minutes), 2 FROM units WHERE linked_group = $1
+             ON CONFLICT (group_key) DO NOTHING`,
+            [groupKey, entityName],
+          );
+        }
+        await client.query(
+          `INSERT INTO linked_entities (group_key, name, joint_minutes, min_technicians)
+           SELECT linked_group, linked_group, MAX(service_minutes), 2
+             FROM units
+            WHERE linked_group IS NOT NULL AND btrim(linked_group) <> ''
+            GROUP BY linked_group
+           ON CONFLICT (group_key) DO NOTHING`,
+        );
         // Replanejamento de janeiro/2027 com a lógica de horário
         // comercial (v4, 2026-12-29): visitas dentro de 08:00–16:24
         // com almoço 12:00–13:00; substitui itens automáticos e

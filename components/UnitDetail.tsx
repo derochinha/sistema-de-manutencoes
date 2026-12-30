@@ -20,11 +20,13 @@ import {
   NC_SYSTEM_LABEL,
   ncIsOpen,
 } from "@/lib/nc";
-import type { Nonconformity, Unit } from "@/lib/types";
+import type { LinkedEntity, Nonconformity, Unit } from "@/lib/types";
 
 interface Props {
   unit: Unit;
   groups: string[];
+  linkedEntities?: LinkedEntity[];
+  allUnits?: Unit[];
   /** NCs desta unidade (rastreio). */
   ncs: Nonconformity[];
   onClose: () => void;
@@ -49,7 +51,7 @@ function rtDueSuggestion(visitDateIso: string): string {
   return `${base.getFullYear()}-${month}-${day}`;
 }
 
-export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }: Props) {
+export function UnitDetail({ unit, groups, linkedEntities = [], allUnits = [], ncs, onClose, onChanged, onOpenNcs }: Props) {
   const [editing, setEditing] = useState(false);
   const [visitDate, setVisitDate] = useState(todayIso());
   const [visitNotes, setVisitNotes] = useState("");
@@ -97,7 +99,7 @@ export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }:
       setVisitNotes("");
       setProduttivoRef("");
       setVisitPendency("");
-    }, `Visita confirmada em ${unit.name}.`);
+    }, unit.linkedGroup ? `Visita única confirmada para a entidade vinculada de ${unit.name} (contabiliza para todos os cadastros).` : `Visita confirmada em ${unit.name}.`);
   }
 
   async function saveUnit(values: UnitFormValues) {
@@ -136,9 +138,21 @@ export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }:
               ? "mensal"
               : `a cada ${unit.frequencyMonths} meses`}
             {unit.serviceType ? ` · ${unit.serviceType}` : ""}
-            {unit.serviceMinutes ? ` · ≈${unit.serviceMinutes} min` : ""}
+            {unit.serviceMinutes ? ` · tempo individual ≈${unit.serviceMinutes} min` : ""}
+            {unit.minTechnicians ? ` · equipe mínima própria: ${unit.minTechnicians}` : ""}
             {unit.bestTime ? ` · melhor horário: ${unit.bestTime}` : ""}
           </span>
+          {unit.linkedGroup && (
+            <span>
+              Entidade vinculada:{" "}
+              <strong className="text-ink">{unit.linkedName ?? unit.linkedGroup}</strong>
+              {allUnits.filter((u) => u.linkedGroup === unit.linkedGroup && u.id !== unit.id).length
+                ? ` — visita única com ${allUnits.filter((u) => u.linkedGroup === unit.linkedGroup && u.id !== unit.id).map((u) => u.name).join(", ")}`
+                : ""}
+              {unit.linkedJointMinutes ? ` · tempo conjunto ≈${unit.linkedJointMinutes} min` : " · tempo conjunto = maior tempo individual"}
+              {` · equipe mínima da visita: ${unit.linkedMinTechnicians ?? 2}`}
+            </span>
+          )}
           <span>
             Última visita: <strong className="text-ink">{last ? formatDate(last) : "nenhuma"}</strong>
             {due ? (
@@ -179,6 +193,7 @@ export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }:
             <UnitForm
               initial={unitToFormValues(unit)}
               groups={groups}
+              linkedEntities={linkedEntities}
               submitLabel="Salvar alterações"
               onSubmit={saveUnit}
               onCancel={() => setEditing(false)}
@@ -192,6 +207,9 @@ export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }:
           registrada no <strong>Produttivo</strong>. Aqui fica só a confirmação
           de gestão: data, referência do relatório e controle de prazo, sem
           redigitar o que foi executado.
+          {unit.linkedGroup
+            ? " Esta unidade é de uma entidade vinculada: confirmar aqui contabiliza a visita para todos os cadastros vinculados (relatórios de alarme e bombas continuam separados)."
+            : ""}
         </p>
         <form onSubmit={confirmVisit}>
           <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">

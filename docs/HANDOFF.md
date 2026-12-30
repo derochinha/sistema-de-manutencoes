@@ -121,7 +121,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
 2. **Capacidade sem nomes, técnicos por dia** (2026-12-30): padrão
    do mês (2) + número próprio editável por dia
    (`agenda_day_capacity`). Equipe mínima: bombas+alarme ≥2
-   técnicos, bombas apenas 1, alarme apenas 1 (premissa). Sem
+   técnicos, bombas apenas 1, alarme apenas 2 (um aciona os dispositivos, outro monitora a central). Entidade vinculada (`units.linked_group` + `linked_entities`, configurável em “Exceções e vínculos”): visita única com tempo conjunto editável (padrão: maior tempo individual) contabiliza para todos os cadastros; se não for possível, separa em dias diferentes com aviso, sem revisita. Tempo/equipe individuais editáveis por unidade. Sem
    revisita: unidade inteira num dia e automático só agenda se
    couber até as 16:24 com a equipe mínima.
 3. **Agrupamento = uma ida**: paradas do mesmo grupo na mesma data e

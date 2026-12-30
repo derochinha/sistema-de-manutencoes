@@ -3,6 +3,34 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (5)
+
+- **Correção da lógica de agendamento** (Misael, 2026-12-30):
+  **alarme apenas também exige 2 técnicos** (um aciona os
+  dispositivos enquanto o outro monitora a central); equipe mínima
+  final: bombas+alarme 2, alarme apenas 2, bombas apenas 1 —
+  premissa antiga de alarme=1 removida da tela e dos docs.
+- **Entidade vinculada / visita única configurável, sem código**:
+  os dois galpões fictícios do mesmo endereço são basicamente a mesma entidade, então a **visita única
+  contabiliza para ambos** os cadastros (histórico/vencimento dos
+  dois; relatórios de alarme e bombas continuam separados).
+  Painel **“Exceções e vínculos”** (unidades/administração) cria,
+  edita e desvincula entidades, com **tempo conjunto editável**
+  (padrão inicial: maior tempo individual, 4h — premissa editável,
+  não é 4h+4h) e **equipe mínima da visita editável** (padrão 2).
+  **Tempo individual e equipe mínima próprios** por unidade no
+  cadastro, prevalecendo sobre as médias do tipo. Novos casos
+  excepcionais se resolvem na tela, sem agente nem código.
+- **Fallback**: quando a visita única não for possível (técnicos
+  insuficientes, tempo conjunto fora do horário comercial), o
+  planejamento separa em dias diferentes e avisa que separou e por
+  quê, sem gerar revisita; edição manual livre com alerta.
+  Export JSON inclui `linked_entities` e os tempos/equipes.
+- **Simulação janeiro/2027** (capacidade 2, visita única de 4h):
+  todas as manutenções fictícias cabem na janela até o dia 15,
+  tudo até 16:24, sem aviso. Banco só muda ao regenerar na tela
+  (com confirmação de manuais).
+
 ## 2026-12-30 (4)
 
 - **Modos de tema claro/escuro/sistema**, como o sistema principal
