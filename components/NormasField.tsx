@@ -15,7 +15,7 @@ interface Props {
   rows?: number;
   placeholder?: string;
   /** Sistema da NC/relatório: sugestões do mapa serviço → normas vêm primeiro. */
-  system?: "bombas" | "alarme";
+  system?: "bombas" | "alarme" | "portas";
 }
 
 /**

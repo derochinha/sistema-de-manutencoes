@@ -1285,7 +1285,9 @@ export default function HomePage() {
                 today={today}
                 notify={notify}
                 clientLabel={(unit) =>
-                  unit.client === "rede-a" ? "Rede A" : "Rede B"
+                  unit.client === "rede-a"
+                    ? "Rede A"
+                    : (unit.linkedName ?? unit.name ?? "Rede B")
                 }
                 printTitle="Jumper Elétrica"
                 printResponsible="Líder de Operações Técnicas: Misael Rocha"

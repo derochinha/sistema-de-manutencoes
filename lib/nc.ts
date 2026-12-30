@@ -10,12 +10,14 @@ import type {
  * Escopo de gestão: a execução (checklist, fotos, medições) fica no
  * Produttivo; aqui entram rastreio da NC, relatório do RT e o guia
  * para a proposta de manutenção corretiva. Relatórios de casa de
- * bombas e de central de alarme são SEMPRE separados.
+ * bombas, central de alarme e portas corta-fogo são SEMPRE
+ * separados.
  */
 
 export const NC_SYSTEM_LABEL: Record<NcSystem, string> = {
   bombas: "Casa de Bombas",
   alarme: "Central de Alarme",
+  portas: "Portas Corta-Fogo",
 };
 
 export const NC_CLASSIFICATION_LABEL: Record<NcClassification, string> = {
@@ -109,6 +111,35 @@ export function reportDefaults(system: NcSystem): ReportDefaults {
       ].join("\n"),
       considerations:
         "Descreva aqui o que foi constatado na vistoria: estado geral do sistema, medições relevantes, evolução em relação ao relatório anterior e o resumo das falhas que persistem.",
+      conclusion:
+        "Justifique aqui a classificação da situação e a necessidade (ou não) de intervenção corretiva, citando as normas aplicáveis e os riscos da postergação.",
+      classification: "",
+    };
+  }
+  if (system === "portas") {
+    return {
+      introduction:
+        "As portas corta-fogo são elementos de compartimentação e de proteção das rotas de fuga: em caso de incêndio, devem fechar e vedar o vão para retardar a propagação de chamas, calor e fumaça entre ambientes, preservando o tempo de evacuação e a atuação das equipes de resposta. A manutenção preventiva verifica integridade da folha e do marco, fechamento automático, vedação, ferragens e sinalização de cada porta do conjunto.",
+      objective:
+        "Avaliar a conformidade das portas corta-fogo da unidade, identificando falhas de fechamento, vedação, ferragens ou integridade que possam comprometer a compartimentação e as rotas de fuga em uma emergência.",
+      norms: [
+        "Instrução Técnica nº 08 (CBMMG): Saídas de emergência (referência — confirmar edição/portaria aplicável).",
+        "ABNT NBR 11742: Portas corta-fogo para saída de emergência (referência — confirmar a edição aplicável).",
+        "ABNT NBR 11785 e ABNT NBR 15281: barras antipânico e ferragens (referências — confirmar aplicabilidade).",
+        "Referências editáveis: o responsável técnico confirma a aplicabilidade, o item e a edição antes do envio.",
+      ].join("\n"),
+      procedures: [
+        "Conforme os registros de campo, foram auditados os seguintes itens por porta:",
+        "",
+        "Identificação: localização/pavimento, identificação da porta e registro fotográfico.",
+        "Integridade: folha, marco, vidros/visores (quando houver), empenamentos, corrosão, danos e obstruções no vão e no percurso de abertura.",
+        "Fechamento: fechamento automático completo e travamento, dobradiças, mola aérea/fecha-portas, maçaneta, fechadura e barra antipânico (quando houver).",
+        "Vedação: folgas perimetrais, borrachas/vedantes e fita intumescente, sem pintura ou material obstruindo a vedação.",
+        "Sinalização e uso: placa de identificação, sinalização de saída, ausência de calços/cunhas mantendo a porta aberta e livre acesso dos dois lados.",
+        "Finalização: portas deixadas fechadas e desobstruídas, com registro fotográfico dos testes e das não conformidades.",
+      ].join("\n"),
+      considerations:
+        "Descreva aqui o que foi constatado na vistoria: quantidade de portas inspecionadas, estado geral do conjunto e o resumo das falhas que persistem.",
       conclusion:
         "Justifique aqui a classificação da situação e a necessidade (ou não) de intervenção corretiva, citando as normas aplicáveis e os riscos da postergação.",
       classification: "",

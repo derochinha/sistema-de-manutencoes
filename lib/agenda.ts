@@ -174,6 +174,10 @@ export interface PlanResult {
 export const DEFAULT_SERVICE_MINUTES = 40; // Apenas Casa de Bombas (e tipo em branco)
 export const ALARM_ONLY_SERVICE_MINUTES = 60; // Apenas Central de Alarme: 1h
 export const BOTH_SYSTEMS_SERVICE_MINUTES = 120; // Bombas + alarme: 2h
+/** Portas corta-fogo: estimativa conservadora declarada (2h) até
+ * o tempo real ser informado — tempo individual editável no
+ * cadastro prevalece; não é dado confirmado. */
+export const FIRE_DOOR_SERVICE_MINUTES = 120;
 /** Casos exclusivos: 4h, via cadastro. */
 export const EXCLUSIVE_SERVICE_MINUTES = 240;
 
@@ -192,6 +196,9 @@ export function estimatedServiceMinutes(unit: {
 }): number {
   if (unit.serviceMinutes !== null) return unit.serviceMinutes;
   const type = (unit.serviceType ?? "").toLowerCase();
+  if (type.includes("corta-fogo") || type.includes("porta")) {
+    return FIRE_DOOR_SERVICE_MINUTES;
+  }
   const alarm = type.includes("alarme");
   const pumps = type.includes("bomba");
   if (alarm && pumps) return BOTH_SYSTEMS_SERVICE_MINUTES;
@@ -203,7 +210,8 @@ export function estimatedServiceMinutes(unit: {
  * "Casa de Bombas + Central de Alarme" exige 2 técnicos;
  * "Apenas Central de Alarme" também exige 2 (um aciona os
  * dispositivos enquanto o outro monitora a central);
- * "Apenas Casa de Bombas" pode ser 1 técnico.
+ * "Apenas Casa de Bombas" e "Portas Corta-Fogo" podem ser
+ * 1 técnico (padrão inicial declarado, editável por unidade).
  */
 export function minimumTechnicians(unit: {
   serviceType: string | null;

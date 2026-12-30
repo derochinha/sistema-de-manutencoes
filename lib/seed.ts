@@ -101,6 +101,7 @@ export const SERVICE_TYPES: Record<string, string> = {
   "Galpão Logístico Alfa": "Casa de Bombas + Central de Alarme",
   "Galpão Logístico Beta": "Apenas Central de Alarme",
   "Shopping Modelo": "Casa de Bombas + Central de Alarme",
+  "Hospital Modelo": "Portas Corta-Fogo",
 };
 
 /** Coordenadas fictícias de exemplo, coerentes com os bairros citados. */
@@ -115,6 +116,7 @@ const COORDS: Record<string, [number, number]> = {
   "Galpão Logístico Alfa": [-19.856, -44.064],
   "Galpão Logístico Beta": [-19.857, -44.06],
   "Shopping Modelo": [-19.95, -43.94],
+  "Hospital Modelo": [-19.981, -43.945],
 };
 
 
@@ -137,6 +139,9 @@ export const SEED_UNITS: SeedUnit[] = [
   exemplo("Galpão Logístico Alfa", "rede-b", "Rod. Exemplo, km 10", "Contagem/MG", "Contagem", "Fazer junto com o Galpão Beta, na mesma via"),
   exemplo("Galpão Logístico Beta", "rede-b", "Rod. Exemplo, km 11", "Contagem/MG", "Contagem", "Fazer junto com o Galpão Alfa, na mesma via"),
   exemplo("Shopping Modelo", "rede-b", "Av. Fictícia, 1700", BH, "Zona Sul", "Visita trimestral", 3),
+  // Cliente fictício de portas corta-fogo (mensal; tempo em branco,
+  // estimativa declarada do tipo: 2h, 1 técnico).
+  exemplo("Hospital Modelo", "rede-b", "Alameda Exemplo, 217, Bairro Modelo", "Nova Lima/MG", "Nova Lima · Bairro Modelo", "≈1h ida/volta à sede (aproximado)"),
 ];
 
 /** Equipe técnica de exemplo (editável na tela da agenda). */

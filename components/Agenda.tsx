@@ -103,7 +103,12 @@ interface AgendaProps {
   units: Unit[];
   today: Date;
   notify: (message: string) => void;
-  clientLabel: (unit: { client: Unit["client"] }) => string;
+  clientLabel: (unit: {
+    client: Unit["client"];
+    name?: string;
+    linkedGroup?: string | null;
+    linkedName?: string | null;
+  }) => string;
   printTitle: string;
   printResponsible?: string;
   sedeAddress: string;
@@ -440,11 +445,66 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   }
 
   const [preparingPrint, setPreparingPrint] = useState(false);
+  // Impressão do planejamento por cliente (2026-12-30): "" = todos.
+  const [printClient, setPrintClient] = useState("");
+  const printClientOptions = useMemo(() => {
+    const labels = [...new Set(units.map((unit) => clientLabel(unit)))];
+    return labels.sort((a, b) =>
+      a === "Rede A" ? -1 : b === "Rede A" ? 1 : a.localeCompare(b),
+    );
+  }, [units, clientLabel]);
+  const printItems = useMemo(() => {
+    const list = items ?? [];
+    if (!printClient) return list;
+    const ids = new Set(
+      units.filter((unit) => clientLabel(unit) === printClient).map((unit) => unit.id),
+    );
+    return list.filter((item) => ids.has(item.unitId));
+  }, [items, units, printClient, clientLabel]);
+  const printPerDayLoad = useMemo(() => {
+    if (!printClient) return new Map(capacity.perDay);
+    const unitById = new Map(units.map((u) => [u.id, u]));
+    const perDay = new Map<string, { units: number; minutes: number }>();
+    const seenGroup = new Set<string>();
+    const seenLinked = new Set<string>();
+    for (const item of printItems) {
+      const unit = unitById.get(item.unitId);
+      const linkedKey = unit?.linkedGroup
+        ? `${item.plannedDate}:${item.period}:vinculado:${unit.linkedGroup}`
+        : null;
+      const jointRepeat = linkedKey !== null && seenLinked.has(linkedKey);
+      if (linkedKey) seenLinked.add(linkedKey);
+      const service = jointRepeat
+        ? 0
+        : unit?.linkedGroup && unit.linkedJointMinutes != null
+          ? unit.linkedJointMinutes
+          : estimatedServiceMinutes({
+              serviceMinutes: unit?.serviceMinutes ?? null,
+              serviceType: unit?.serviceType ?? null,
+              heavy: unit?.heavy,
+            });
+      const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
+      day.units += 1;
+      day.minutes += service;
+      const groupKey = `${item.plannedDate}:${item.period}:${item.routeGroup}`;
+      if (!seenGroup.has(groupKey)) {
+        seenGroup.add(groupKey);
+        const note = unit?.routeNote ?? "";
+        const h = note.match(/(\d+)\s*h\s*(\d+)?/);
+        const m = note.match(/(\d+)\s*min/);
+        day.minutes += h ? Number(h[1]) * 60 + Number(h[2] ?? 0) : m ? Number(m[1]) : 45;
+      }
+      perDay.set(item.plannedDate, day);
+    }
+    return perDay;
+  }, [printClient, printItems, units, capacity.perDay]);
 
   async function printPlan() {
-    if (!items || items.length === 0) {
+    if (!items || printItems.length === 0) {
       notify(
-        `Sem planejamento em ${MONTHS[month - 1]} de ${year} para imprimir. Gere o planejamento do mês primeiro.`,
+        printClient
+          ? `Sem planejamento de ${printClient} em ${MONTHS[month - 1]} de ${year} para imprimir.`
+          : `Sem planejamento em ${MONTHS[month - 1]} de ${year} para imprimir. Gere o planejamento do mês primeiro.`,
       );
       return;
     }
@@ -454,7 +514,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     // internet, a folha cai no mapa esquemático).
     setPreparingPrint(true);
     try {
-      const plannedIds = new Set(items.map((item) => item.unitId));
+      const plannedIds = new Set(printItems.map((item) => item.unitId));
       await onPreparePrintMap(units.filter((unit) => plannedIds.has(unit.id)));
     } finally {
       setPreparingPrint(false);
@@ -566,8 +626,28 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={openAdd} disabled={busy}>
             Adicionar unidade
           </button>
+          <label className="flex min-w-0 items-center gap-2 text-[0.88rem] text-muted">
+            <span className="whitespace-nowrap">Imprimir:</span>
+            <select
+              className="min-h-[48px] min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-2 text-ink"
+              value={printClient}
+              onChange={(e) => setPrintClient(e.target.value)}
+              aria-label="Cliente para imprimir o planejamento"
+            >
+              <option value="">Todos os clientes</option>
+              {printClientOptions.map((label) => (
+                <option key={label} value={label}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null || preparingPrint}>
-            {preparingPrint ? "Preparando mapa…" : "🖨 Imprimir planejamento"}
+            {preparingPrint
+              ? "Preparando mapa…"
+              : printClient
+                ? `🖨 Imprimir planejamento · ${printClient}`
+                : "🖨 Imprimir planejamento"}
           </button>
           <a
             className="btn btn-small min-h-[48px] min-w-0 whitespace-normal"
@@ -760,7 +840,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
             <li>As manutenções acontecem <strong>entre a primeira e a segunda semana do mês (primeiros 10 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5) e preferindo os dias mais cedo, só em dias úteis (seg–sex) fora dos feriados nacionais. O transbordo permitido é até o fim da segunda semana, nunca depois do dia 15, e a tela avisa quantas unidades ficaram fora da janela e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
             <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês. Se o agrupamento inteiro não couber num dia com a equipe disponível, ele é repartido em partes que cabem — <strong>sem revisita</strong>: cada unidade é executada inteira numa única visita, nunca dividida entre dias ou períodos.</li>
-            <li><strong>Equipe mínima</strong>: Casa de Bombas + Central de Alarme exige <strong>no mínimo 2 técnicos</strong> na visita; Apenas Central de Alarme também exige <strong>2 técnicos</strong> (um aciona os dispositivos enquanto o outro monitora a central); Apenas Casa de Bombas pode ser 1 técnico. Unidade com alarme nunca cai em dia com menos de 2 técnicos no automático.</li>
+            <li><strong>Equipe mínima</strong>: Casa de Bombas + Central de Alarme exige <strong>no mínimo 2 técnicos</strong> na visita; Apenas Central de Alarme também exige <strong>2 técnicos</strong> (um aciona os dispositivos enquanto o outro monitora a central); Apenas Casa de Bombas e Portas Corta-Fogo podem ser 1 técnico (padrão inicial editável por unidade). Unidade com alarme nunca cai em dia com menos de 2 técnicos no automático.</li>
             <li><strong>Entidade vinculada (visita única)</strong>: unidades que são basicamente a mesma entidade (mesmo endereço) são configuradas em “Exceções e vínculos”, com <strong>tempo conjunto editável</strong> (padrão: maior tempo individual — a visita única contabiliza para todos os cadastros, não é a soma) e <strong>equipe mínima editável</strong> (padrão 2). Quando a visita única não for possível (técnicos insuficientes ou tempo conjunto fora do horário comercial), o planejamento separa em dias diferentes e avisa que separou e por quê, sem gerar revisita. Tempo e equipe individuais de cada manutenção são editáveis no cadastro da unidade e prevalecem sobre as médias do tipo — casos excepcionais não precisam de código.</li>
             <li><strong>Técnicos disponíveis por dia</strong>: cada dia tem seu número, editável na lista do dia e no painel “Técnicos por dia” (falta, férias, atestado). Sem ajuste no dia, vale o padrão do mês. Alterar recalcula a viabilidade do dia na hora; gerar o planejamento de novo adapta os itens automáticos.</li>
             <li>Se a capacidade não couber, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de estourar o horário comercial.</li>
@@ -1018,7 +1098,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 mb-2.5">
                     <strong className="min-w-0 [overflow-wrap:anywhere]">{routeGroup}</strong>
                     <span className="badge badge-neutral">
-                      {clientLabel(groupItems[0])}
+                      {clientLabel(units.find((u) => u.id === groupItems[0].unitId) ?? groupItems[0])}
                     </span>
                     <span className="text-muted text-[0.88rem]">
                       {groupItems[0].period === "manha" ? "manhã" : "tarde"}
@@ -1103,16 +1183,16 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       {typeof document !== "undefined" &&
         createPortal(
           <PrintPlan
-            items={items ?? []}
+            items={printItems}
             units={units}
             year={year}
             month={month}
             available={available}
-            perDayLoad={new Map(capacity.perDay)}
-            schedules={capacity.schedules}
+            perDayLoad={printPerDayLoad}
+            schedules={printClient ? new Map() : capacity.schedules}
             totalMinutes={capacity.totalMinutes}
             today={today}
-            title={printTitle}
+            title={printClient ? `${printTitle} · ${printClient}` : printTitle}
             responsible={printResponsible}
             sedeAddress={sedeAddress}
             clientLabel={clientLabel}

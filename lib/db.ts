@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS nonconformities (
   unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
   visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
   code_number INTEGER NOT NULL,
-  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme')),
+  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme', 'portas')),
   classification TEXT NOT NULL DEFAULT 'nao-restritiva'
     CHECK (classification IN ('restritiva', 'nao-restritiva')),
   title TEXT NOT NULL,
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS technical_reports (
   id SERIAL PRIMARY KEY,
   unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE CASCADE,
   visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
-  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme')),
+  system TEXT NOT NULL CHECK (system IN ('bombas', 'alarme', 'portas')),
   status TEXT NOT NULL DEFAULT 'rascunho'
     CHECK (status IN ('rascunho', 'enviado')),
   report_date DATE NOT NULL DEFAULT CURRENT_DATE,
@@ -456,6 +456,60 @@ export function ensureDb(): Promise<void> {
             GROUP BY linked_group
            ON CONFLICT (group_key) DO NOTHING`,
         );
+        // Portas corta-fogo como sistema próprio de NC/relatório
+        // (2026-12-30): amplia o CHECK das tabelas existentes sem
+        // misturar com bombas/alarme. Idempotente.
+        await client.query(`
+          DO $$
+          BEGIN
+            ALTER TABLE nonconformities DROP CONSTRAINT IF EXISTS nonconformities_system_check;
+            ALTER TABLE nonconformities ADD CONSTRAINT nonconformities_system_check
+              CHECK (system IN ('bombas', 'alarme', 'portas'));
+            ALTER TABLE technical_reports DROP CONSTRAINT IF EXISTS technical_reports_system_check;
+            ALTER TABLE technical_reports ADD CONSTRAINT technical_reports_system_check
+              CHECK (system IN ('bombas', 'alarme', 'portas'));
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END $$`);
+        // Hospital Modelo (2026-12-30): portas corta-fogo mensal. Insere
+        // uma única vez, só se ainda não existir (por nome), sem
+        // duplicar em reexecução; marcador evita recriar se removido.
+        const lateSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'hospital_modelo_2026_12_30'",
+        );
+        if (!lateSeeded.rows.length) {
+          const lateUnit = SEED_UNITS.find((u) => u.name === "Hospital Modelo");
+          if (lateUnit) {
+            const existing = await client.query(
+              "SELECT id FROM units WHERE lower(name) = lower($1)",
+              [lateUnit.name],
+            );
+            if (!existing.rows.length) {
+              await client.query(
+                `INSERT INTO units
+                   (name, client, legal_name, cnpj, address, city, route_group,
+                    route_note, frequency_months, service_type, contact_name,
+                    contact_phone, notes, sort_order, lat, lng, heavy,
+                    service_minutes, linked_group)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
+                         COALESCE((SELECT MAX(sort_order) + 1 FROM units), 23),
+                         $14,$15,$16,$17,$18)`,
+                [
+                  lateUnit.name, lateUnit.client, lateUnit.legalName,
+                  lateUnit.cnpj, lateUnit.address, lateUnit.city,
+                  lateUnit.routeGroup, lateUnit.routeNote,
+                  lateUnit.frequencyMonths, lateUnit.serviceType,
+                  lateUnit.contactName, lateUnit.contactPhone,
+                  lateUnit.notes, lateUnit.lat, lateUnit.lng,
+                  lateUnit.heavy, lateUnit.serviceMinutes,
+                  lateUnit.linkedGroup,
+                ],
+              );
+            }
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('hospital_modelo_2026_12_30', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
         // Replanejamento de janeiro/2027 com a lógica de horário
         // comercial (v4, 2026-12-29): visitas dentro de 08:00–16:24
         // com almoço 12:00–13:00; substitui itens automáticos e

@@ -35,6 +35,7 @@ function shortServiceType(serviceType: string | null): string {
   if (type.includes("alarme") && type.includes("bomba")) return "Bombas + Alarme";
   if (type.includes("alarme")) return "Só alarme";
   if (type.includes("bomba")) return "Só bombas";
+  if (type.includes("corta-fogo") || type.includes("porta")) return "Portas corta-fogo";
   return serviceType ?? "—";
 }
 
@@ -101,7 +102,12 @@ export function PrintPlan({
   title: string;
   responsible?: string;
   sedeAddress: string;
-  clientLabel: (unit: { client: Unit["client"] }) => string;
+  clientLabel: (unit: {
+    client: Unit["client"];
+    name?: string;
+    linkedGroup?: string | null;
+    linkedName?: string | null;
+  }) => string;
   /** Sede com coordenadas, para o mapa de rotas da primeira página. */
   sede: PrintSede;
   /** PNG do mapa com ruas já gerado, ou null p/ esquemático. */

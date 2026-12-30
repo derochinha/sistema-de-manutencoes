@@ -3,6 +3,29 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (6)
+
+- **Novo tipo de serviço “Portas Corta-Fogo”** (Misael,
+  2026-12-30): tipo próprio, sem misturar com alarme/bombas —
+  NCs e relatórios aceitam o sistema `portas` (textos padrão e
+  sugestões de normas próprias, editáveis). Padrão inicial
+  declarado: **1 técnico** e tempo em branco com **estimativa
+  conservadora de 2h** na agenda até o tempo real ser informado;
+  tempo/equipe individuais editáveis no cadastro.
+- **Novo cliente mensal**: **Hospital Modelo** (cliente fictício equivalente), manutenção de portas
+  corta-fogo, agrupamento próprio, seed/backfill idempotente sem
+  duplicar. Quantidade de portas, contato, CNPJ e tempo não
+  informados — em branco/editáveis, nada inventado.
+- **Impressão do planejamento por cliente**: na agenda, seletor
+  “Imprimir” (todos ou um cliente) no mesmo modelo — mapa de
+  rotas do cliente na primeira página + planejamento a partir da
+  segunda — além da impressão geral existente.
+- **Simulação janeiro/2027** (capacidade 2, visita única de 4h,
+  novo cliente incluído): todas as manutenções fictícias cabem na
+  janela até o dia 15, tudo até 16:24, sem aviso. Banco só muda
+  ao regenerar na tela (com confirmação de manuais); o novo
+  cadastro entra por backfill idempotente.
+
 ## 2026-12-30 (5)
 
 - **Correção da lógica de agendamento** (Misael, 2026-12-30):

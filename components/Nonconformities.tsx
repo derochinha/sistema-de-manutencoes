@@ -288,6 +288,7 @@ export function Nonconformities({
               <option value="todos">Todos</option>
               <option value="bombas">Casa de Bombas</option>
               <option value="alarme">Central de Alarme</option>
+              <option value="portas">Portas Corta-Fogo</option>
             </select>
           </label>
         </div>

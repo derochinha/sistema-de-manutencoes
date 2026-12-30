@@ -692,7 +692,7 @@ export const NORMAS_SUGESTOES: NormaSugestao[] = [
  * antes das gerais no campo "normas" de NCs e do relatório.
  */
 export const NORMAS_SUGESTOES_POR_SISTEMA: Record<
-  "bombas" | "alarme",
+  "bombas" | "alarme" | "portas",
   NormaSugestao[]
 > = {
   alarme: [
@@ -706,6 +706,13 @@ export const NORMAS_SUGESTOES_POR_SISTEMA: Record<
     { rotulo: "NBR 5410", texto: "ABNT NBR 5410" },
     { rotulo: "NR 10", texto: "NR 10" },
     { rotulo: "Manual do fabricante", texto: "Manual do fabricante da central (registrar modelo/documento/versão)" },
+  ],
+  portas: [
+    itSugestao("08"),
+    { rotulo: "NBR 11742", texto: "ABNT NBR 11742 (portas corta-fogo — confirmar edição)" },
+    { rotulo: "NBR 11785", texto: "ABNT NBR 11785 (barras antipânico — confirmar edição)" },
+    { rotulo: "NBR 15281", texto: "ABNT NBR 15281 (ferragens — confirmar edição)" },
+    { rotulo: "NBR 6479", texto: "ABNT NBR 6479 (confirmar aplicabilidade/edição)" },
   ],
   bombas: [
     itSugestao("17"),

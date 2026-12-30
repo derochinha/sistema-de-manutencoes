@@ -101,7 +101,7 @@ export interface AgendaItem {
 
 /** Sistema da NC/relatório. Relatórios de bombas e de alarme são
  *  sempre separados — nunca combinados num documento único. */
-export type NcSystem = "bombas" | "alarme";
+export type NcSystem = "bombas" | "alarme" | "portas";
 
 export type NcClassification = "restritiva" | "nao-restritiva";
 

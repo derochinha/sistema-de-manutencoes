@@ -31,6 +31,8 @@ function todayIso(): string {
 }
 
 function defaultSystem(unit: Unit): NcSystem {
+  const type = (unit.serviceType ?? "").toLowerCase();
+  if (type.includes("corta-fogo") || type.includes("porta")) return "portas";
   return unit.serviceType === "Apenas Central de Alarme" ? "alarme" : "bombas";
 }
 

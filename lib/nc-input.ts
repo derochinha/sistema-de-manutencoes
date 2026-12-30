@@ -10,7 +10,9 @@ import type {
 } from "./types";
 
 export function parseSystem(value: unknown): NcSystem | null {
-  return value === "bombas" || value === "alarme" ? value : null;
+  return value === "bombas" || value === "alarme" || value === "portas"
+    ? value
+    : null;
 }
 
 export function parseClassification(value: unknown): NcClassification | null {

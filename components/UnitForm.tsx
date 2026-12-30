@@ -184,11 +184,13 @@ export function UnitForm({ initial, groups, linkedEntities = [], submitLabel, on
               Apenas Central de Alarme
             </option>
             <option value="Apenas Casa de Bombas">Apenas Casa de Bombas</option>
+            <option value="Portas Corta-Fogo">Portas Corta-Fogo</option>
             {values.serviceType &&
               ![
                 "Casa de Bombas + Central de Alarme",
                 "Apenas Central de Alarme",
                 "Apenas Casa de Bombas",
+                "Portas Corta-Fogo",
               ].includes(values.serviceType) && (
                 <option value={values.serviceType}>{values.serviceType}</option>
               )}
