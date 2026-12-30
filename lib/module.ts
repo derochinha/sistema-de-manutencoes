@@ -28,13 +28,22 @@ export type ModuleView =
   | "ncs"
   | "pendencias";
 
-/** Telas do módulo, na ordem dos subitens da navegação do host. */
-export const MODULE_SCREENS: { view: ModuleView; label: string }[] = [
-  { view: "painel", label: MODULE.homeLabel },
-  { view: "agenda", label: "Agenda mensal" },
-  { view: "unidades", label: "Unidades e rotas" },
-  { view: "ncs", label: "Não conformidades" },
-  { view: "pendencias", label: "Pendências" },
+/** Telas do módulo, na ordem dos subitens da navegação do host.
+ * `label` é o nome completo (sidebar do host, breadcrumb, título);
+ * `shortLabel` é o rótulo curto da barra superior do módulo
+ * embutido, para as abas caberem inteiras ao lado da busca, do
+ * sino e do usuário sem rolagem horizontal nem corte de texto
+ * (correção pedida por Misael em 2026-12-30). */
+export const MODULE_SCREENS: {
+  view: ModuleView;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { view: "painel", label: MODULE.homeLabel, shortLabel: "Painel" },
+  { view: "agenda", label: "Agenda mensal", shortLabel: "Agenda" },
+  { view: "unidades", label: "Unidades e rotas", shortLabel: "Unidades" },
+  { view: "ncs", label: "Não conformidades", shortLabel: "NCs" },
+  { view: "pendencias", label: "Pendências", shortLabel: "Pendências" },
 ];
 
 export function isModuleView(value: string | null): value is ModuleView {

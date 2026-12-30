@@ -127,7 +127,7 @@ function TopClock() {
     day: "2-digit", month: "2-digit", year: "numeric", timeZone: tz,
   }).format(now);
   return (
-    <span className="hidden items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[0.86rem] text-muted md:inline-flex">
+    <span className="hidden flex-none items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[0.86rem] whitespace-nowrap text-muted xl:inline-flex">
       <Icon d={ICONS.clock} size={16} />
       <strong className="font-semibold text-ink tabular-nums">{time}</strong>
       <span className="tabular-nums">{date} · BH-MG</span>
@@ -496,6 +496,7 @@ export default function HomePage() {
   const navItems = MODULE_SCREENS.map((screen) => ({
     view: screen.view,
     label: screen.label,
+    shortLabel: screen.shortLabel,
     icon: navIcons[screen.view],
     badge: navBadges[screen.view],
   }));
@@ -895,7 +896,7 @@ export default function HomePage() {
               <span className="font-semibold text-ink" aria-current="page">{VIEW_LABEL[view]}</span>
             </nav>
 
-            <label className="relative mx-auto w-full max-w-[420px] flex-1">
+            <label className="relative mx-auto w-full min-w-0 max-w-[420px] flex-1">
               <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
                 <Icon d={ICONS.search} size={17} />
               </span>
@@ -949,27 +950,37 @@ export default function HomePage() {
                sem duplicar) + busca, alertas e sair compactos, já
                que não há sidebar/topbar próprias. */
             <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <nav className="tabs hidden min-w-0 flex-1 lg:flex" aria-label={`Telas do módulo ${MODULE.moduleName}`}>
+              <nav className="module-tabs" aria-label={`Telas do módulo ${MODULE.moduleName}`}>
                 {navItems.map((item) => (
                   <button
                     key={item.view}
                     type="button"
                     className={view === item.view ? "active" : ""}
                     aria-current={view === item.view ? "page" : undefined}
+                    aria-label={
+                      item.badge !== undefined
+                        ? `${item.label}, ${item.badge} em atenção`
+                        : item.label
+                    }
+                    title={item.label}
                     onClick={() => goTo(item.view)}
                   >
-                    {item.label}
-                    {item.badge !== undefined ? ` (${item.badge})` : ""}
+                    {item.shortLabel}
+                    {item.badge !== undefined && (
+                      <span className="rounded-full bg-warn-bg px-1.5 py-px text-[0.72rem] font-bold text-warn tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
                   </button>
                 ))}
               </nav>
-              <label className="relative min-w-[200px] flex-1 lg:max-w-[360px] lg:flex-none">
+              <label className="relative min-w-[150px] flex-1 lg:ml-auto lg:max-w-[300px] xl:max-w-[360px]">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
                   <Icon d={ICONS.search} size={17} />
                 </span>
                 <input
                   ref={searchRef}
-                  className="min-h-[44px] w-full rounded-lg border border-line bg-[#f7f9fb] pr-16 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-white focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+                  className="min-h-[44px] w-full rounded-lg border border-line bg-[#f7f9fb] pr-3 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-white focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40 xl:pr-16"
                   type="search"
                   value={search}
                   onChange={(e) => {
@@ -979,7 +990,7 @@ export default function HomePage() {
                   placeholder="Buscar unidade"
                   aria-label="Buscar unidade"
                 />
-                <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted sm:block">
+                <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted xl:block">
                   Ctrl K
                 </kbd>
               </label>
@@ -995,8 +1006,19 @@ export default function HomePage() {
                   <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-white" aria-hidden="true" />
                 )}
               </button>
-              <span className="hidden text-[0.88rem] text-muted md:block">
-                {user.name} · {user.isAdmin ? "Administrador" : "Usuário"}
+              <span
+                className="hidden flex-none items-center gap-2 md:flex"
+                title={`${user.name} · ${user.isAdmin ? "Administrador" : "Usuário"}`}
+              >
+                <span
+                  className="grid h-9 w-9 flex-none place-items-center rounded-full bg-[#e8edf1] text-[0.85rem] font-bold text-ink"
+                  aria-hidden="true"
+                >
+                  {firstName.charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden text-[0.88rem] whitespace-nowrap text-muted xl:block">
+                  {user.name} · {user.isAdmin ? "Administrador" : "Usuário"}
+                </span>
               </span>
               <button
                 type="button"
@@ -1696,7 +1718,7 @@ export default function HomePage() {
           className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
         >
-          <ul className="m-0 grid list-none grid-cols-6 p-0">
+          <ul className="m-0 grid list-none grid-cols-5 p-0">
             {navItems.map((item) => (
               <li key={item.view}>
                 <button

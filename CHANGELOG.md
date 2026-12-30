@@ -3,6 +3,20 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (3)
+
+- **Barra superior do módulo sem corte nem rolagem lateral**
+  (print enviado por Misael: "Não conformid…" cortado e barra
+  exigindo rolar para direita/esquerda): abas com rótulos curtos
+  (Painel, Agenda, Unidades, NCs, Pendências — nome completo no
+  título/aria-label), padding enxuto e selo de contagem compacto;
+  busca flexível que encolhe (atalho Ctrl K só em telas largas);
+  sino sempre visível; usuário compacto (avatar, nome completo só
+  em telas largas). Sem `overflow-x` na barra em nenhuma largura;
+  no celular/tablet continua a barra inferior, sem duplicar.
+  De quebra: barra inferior de 6 para 5 colunas (sobrava uma
+  vazia) e relógio da topbar standalone só em telas largas.
+
 ## 2026-12-30 (2)
 
 - **Modo embutido oficial**: Misael aprovou a interface sem barra

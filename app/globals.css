@@ -213,9 +213,27 @@
   .segmented > button.active {
     @apply bg-surface text-ink shadow-[0_1px_3px_rgba(16,24,32,0.12),inset_0_-2px_0_var(--alarm)];
   }
-  /* Abas com sublinhado vermelho na ativa (padrão JP). */
+  /* Abas com sublinhado vermelho na ativa (padrão JP). Sem
+     rolagem horizontal: se faltar largura, quebra em duas linhas. */
   .tabs {
-    @apply flex max-w-full gap-1 overflow-x-auto border-b border-line [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
+    @apply flex max-w-full flex-wrap gap-1 border-b border-line;
+  }
+
+  /* Abas da barra superior do módulo embutido (desktop): rótulos
+     curtos e padding enxuto para caberem inteiras ao lado da
+     busca, do sino e do usuário, sem cortar nem rolar para o
+     lado em nenhuma largura (correção de 2026-12-30). No celular/
+     tablet quem navega é a barra inferior, sem duplicar. */
+  .module-tabs {
+    @apply hidden flex-none flex-wrap items-center gap-0.5 border-b border-line lg:flex;
+  }
+
+  .module-tabs > button {
+    @apply inline-flex min-h-[44px] flex-none cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-2.5 py-2 text-[0.92rem] font-semibold whitespace-nowrap text-muted transition-colors hover:text-ink xl:px-3.5;
+  }
+
+  .module-tabs > button.active {
+    @apply border-alarm text-ink;
   }
 
   .tabs > button {
