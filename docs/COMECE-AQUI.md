@@ -10,7 +10,7 @@
 ## Carimbo de versão desta entrega
 
 - Data: **2026-12-30**
-- Commit deste repositório público: `973b51589d1c4a77bba78223b480b2b229b779e6`
+- Commit deste repositório público: `fa797d13ede5816929506b35a92316287e05f4c4`
 
 Confira se o código recebido bate com o carimbo e com o topo do
 `CHANGELOG.md`. **A cada mudança relevante, atualize este carimbo**,
