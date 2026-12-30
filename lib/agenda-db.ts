@@ -24,6 +24,18 @@ export async function loadAgenda(
   month: number,
 ): Promise<AgendaItem[]> {
   const [start, end] = monthRange(year, month);
+  return loadAgendaRange(start, end);
+}
+
+/** Itens da agenda de um ano inteiro (visão/impressão anual). */
+export async function loadAgendaYear(year: number): Promise<AgendaItem[]> {
+  return loadAgendaRange(`${year}-01-01`, `${year}-12-31`);
+}
+
+async function loadAgendaRange(
+  start: string,
+  end: string,
+): Promise<AgendaItem[]> {
   const rows = (await query(
     `SELECT a.id, a.unit_id, a.planned_date, a.period, a.source, a.notes,
             un.name AS unit_name, un.client, un.route_group,

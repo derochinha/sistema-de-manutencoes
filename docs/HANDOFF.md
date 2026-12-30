@@ -92,7 +92,11 @@ Postgres — ver `docs/ARQUITETURA.md`.
   pendência opcional e controle do relatório do RT (status/prazo).
 - Agenda mensal: calendário + lista por dia, gerar planejamento, editar/
   mover rota/adicionar/excluir itens, capacidade por nº de colaboradores,
-  imprimir planejamento.
+  imprimir planejamento. **Filtro em tempo real** por cliente/unidade/
+  busca (combinável, governa tela e impressão) e **vista Anual**
+  (12 meses por unidade: realizada/planejada/projetada pela
+  periodicidade) com **impressão anual** geral ou filtrada — função
+  geral para qualquer cliente/unidade, sem caso hardcoded.
 - Imprimir mapa/quadro (A3 paisagem) e imprimir planejamento (A4
   paisagem) — prints independentes, ver `components/print.ts`.
 - **Normas de referência** (2026-12-29): base interna de normas com o catálogo

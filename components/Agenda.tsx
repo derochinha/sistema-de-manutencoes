@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api";
 import { PrintPlan } from "./PrintPlan";
+import { PrintAnnual } from "./PrintAnnual";
+import { ANNUAL_KIND_LABEL, buildAnnualPlan } from "@/lib/annual";
 import type { PrintSede } from "./PrintRouteMap";
 import { triggerPrint } from "./print";
 import { formatDate, MONTH_NAMES } from "@/lib/routes";
@@ -38,6 +40,10 @@ function monthKey(year: number, month: number): string {
 function shiftMonth(year: number, month: number, delta: number): [number, number] {
   const date = new Date(Date.UTC(year, month - 1 + delta, 1));
   return [date.getUTCFullYear(), date.getUTCMonth() + 1];
+}
+
+function todayIsoOf(today: Date): string {
+  return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 }
 
 function weekdayLabel(iso: string): string {
@@ -149,6 +155,17 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   // No celular a lista por dia é a vista padrão (calendário de 7
   // colunas fica apertado); o calendário continua a um toque.
   const [mobileView, setMobileView] = useState<"lista" | "calendario">("lista");
+  // Vista mensal × anual (2026-12-30: chefia pediu o planejamento
+  // anual do cliente de portas corta-fogo).
+  const [viewMode, setViewMode] = useState<"mensal" | "anual">("mensal");
+  // Filtro em tempo real (cliente + unidade + busca), combinável:
+  // calendário, lista, contagens, horários e impressão refletem só
+  // o filtro, sem recarregar nem regenerar o planejamento.
+  const [filterClient, setFilterClient] = useState("");
+  const [filterUnitId, setFilterUnitId] = useState(0);
+  const [filterSearch, setFilterSearch] = useState("");
+  const [annualItems, setAnnualItems] = useState<AgendaItem[] | null>(null);
+  const [annualError, setAnnualError] = useState<string | null>(null);
 
   // Formulário do sheet
   const [formUnitId, setFormUnitId] = useState<number>(units[0]?.id ?? 0);
@@ -178,27 +195,83 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     void load();
   }, [load]);
 
+  const clientOptions = useMemo(() => {
+    const labels = [...new Set(units.map((unit) => clientLabel(unit)))];
+    return labels.sort((a, b) =>
+      a === "Rede A" ? -1 : b === "Rede A" ? 1 : a.localeCompare(b),
+    );
+  }, [units, clientLabel]);
+  const filterActive = Boolean(filterClient || filterUnitId || filterSearch.trim());
+  const filteredUnits = useMemo(() => {
+    const term = filterSearch.trim().toLowerCase();
+    return units.filter(
+      (unit) =>
+        (!filterClient || clientLabel(unit) === filterClient) &&
+        (!filterUnitId || unit.id === filterUnitId) &&
+        (!term ||
+          `${unit.name} ${unit.routeGroup} ${unit.address} ${unit.city} ${unit.serviceType ?? ""}`
+            .toLowerCase()
+            .includes(term)),
+    );
+  }, [units, filterClient, filterUnitId, filterSearch, clientLabel]);
+  const filteredItems = useMemo(() => {
+    if (!filterActive) return items ?? [];
+    const ids = new Set(filteredUnits.map((unit) => unit.id));
+    return (items ?? []).filter((item) => ids.has(item.unitId));
+  }, [items, filteredUnits, filterActive]);
+  const filterLabel = filterUnitId
+    ? (units.find((u) => u.id === filterUnitId)?.name ?? filterClient)
+    : filterClient || (filterSearch.trim() ? `busca “${filterSearch.trim()}”` : null);
+
+  // Itens do ano inteiro para a visão anual (carrega ao abrir a
+  // vista ou ao imprimir o anual; projeção é calculada na tela).
+  const loadAnnual = useCallback(async () => {
+    try {
+      const data = await api<{ items: AgendaItem[] }>(`/api/agenda?year=${year}`);
+      setAnnualItems(data.items);
+      setAnnualError(null);
+      return data.items;
+    } catch (err) {
+      setAnnualError(err instanceof Error ? err.message : "Algo deu errado.");
+      return null;
+    }
+  }, [year]);
+  useEffect(() => {
+    setAnnualItems(null);
+    if (viewMode === "anual") void loadAnnual();
+  }, [viewMode, loadAnnual]);
+  const annualPlans = useMemo(
+    () =>
+      buildAnnualPlan(
+        filteredUnits,
+        annualItems ?? [],
+        year,
+        todayIsoOf(today),
+      ),
+    [filteredUnits, annualItems, year, today],
+  );
+
   const byDay = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
-    for (const item of items ?? []) {
+    for (const item of filteredItems) {
       const list = map.get(item.plannedDate) ?? [];
       list.push(item);
       map.set(item.plannedDate, list);
     }
     return map;
-  }, [items]);
+  }, [filteredItems]);
 
   const counts = useMemo(() => {
-    const list = items ?? [];
+    const list = filteredItems;
     return {
       total: list.length,
       done: list.filter((i) => i.status === "concluida").length,
       late: list.filter((i) => i.status === "atrasada").length,
     };
-  }, [items]);
+  }, [filteredItems]);
 
   const capacity = useMemo(() => {
-    const list = items ?? [];
+    const list = filteredItems;
     const unitById = new Map(units.map((u) => [u.id, u]));
     const perDay = new Map<string, { units: number; minutes: number }>();
     const perPeriod = new Map<string, { routes: number; minutes: number }>();
@@ -301,7 +374,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     // quando estão em dias diferentes ou só uma está planejada.
     const linkedViolations: string[] = [];
     const linkedUnits = new Map<string, typeof units>();
-    for (const unit of units) {
+    for (const unit of filteredUnits) {
       if (!unit.linkedGroup) continue;
       const list = linkedUnits.get(unit.linkedGroup) ?? [];
       list.push(unit);
@@ -340,24 +413,24 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       overflowPeriods,
       teamViolations,
     };
-  }, [items, units, available, dayTechs]);
+  }, [filteredItems, units, filteredUnits, available, dayTechs]);
 
   // Links "Adicionar ao Google Agenda" por rota/período do dia.
   const googleLinks = useMemo(() => {
     const map = new Map<string, string>();
-    for (const event of buildCalendarEvents(items ?? [], units, available, dayTechs)) {
+    for (const event of buildCalendarEvents(filteredItems, units, available, dayTechs)) {
       map.set(
         `${event.date}:${event.period}:${event.routeGroup}`,
         googleCalendarUrl(event),
       );
     }
     return map;
-  }, [items, units, available, dayTechs]);
+  }, [filteredItems, units, available, dayTechs]);
 
   const outsideWindow = useMemo(() => {
     const window = new Set(workdaysOfFirstTwoWeeks(year, month));
-    return (items ?? []).filter((i) => !window.has(i.plannedDate)).length;
-  }, [items, year, month]);
+    return filteredItems.filter((i) => !window.has(i.plannedDate)).length;
+  }, [filteredItems, year, month]);
 
   const calendarCells = useMemo(() => {
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
@@ -445,65 +518,20 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   }
 
   const [preparingPrint, setPreparingPrint] = useState(false);
-  // Impressão do planejamento por cliente (2026-12-30): "" = todos.
-  const [printClient, setPrintClient] = useState("");
-  const printClientOptions = useMemo(() => {
-    const labels = [...new Set(units.map((unit) => clientLabel(unit)))];
-    return labels.sort((a, b) =>
-      a === "Rede A" ? -1 : b === "Rede A" ? 1 : a.localeCompare(b),
-    );
-  }, [units, clientLabel]);
-  const printItems = useMemo(() => {
-    const list = items ?? [];
-    if (!printClient) return list;
-    const ids = new Set(
-      units.filter((unit) => clientLabel(unit) === printClient).map((unit) => unit.id),
-    );
-    return list.filter((item) => ids.has(item.unitId));
-  }, [items, units, printClient, clientLabel]);
-  const printPerDayLoad = useMemo(() => {
-    if (!printClient) return new Map(capacity.perDay);
-    const unitById = new Map(units.map((u) => [u.id, u]));
-    const perDay = new Map<string, { units: number; minutes: number }>();
-    const seenGroup = new Set<string>();
-    const seenLinked = new Set<string>();
-    for (const item of printItems) {
-      const unit = unitById.get(item.unitId);
-      const linkedKey = unit?.linkedGroup
-        ? `${item.plannedDate}:${item.period}:vinculado:${unit.linkedGroup}`
-        : null;
-      const jointRepeat = linkedKey !== null && seenLinked.has(linkedKey);
-      if (linkedKey) seenLinked.add(linkedKey);
-      const service = jointRepeat
-        ? 0
-        : unit?.linkedGroup && unit.linkedJointMinutes != null
-          ? unit.linkedJointMinutes
-          : estimatedServiceMinutes({
-              serviceMinutes: unit?.serviceMinutes ?? null,
-              serviceType: unit?.serviceType ?? null,
-              heavy: unit?.heavy,
-            });
-      const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
-      day.units += 1;
-      day.minutes += service;
-      const groupKey = `${item.plannedDate}:${item.period}:${item.routeGroup}`;
-      if (!seenGroup.has(groupKey)) {
-        seenGroup.add(groupKey);
-        const note = unit?.routeNote ?? "";
-        const h = note.match(/(\d+)\s*h\s*(\d+)?/);
-        const m = note.match(/(\d+)\s*min/);
-        day.minutes += h ? Number(h[1]) * 60 + Number(h[2] ?? 0) : m ? Number(m[1]) : 45;
-      }
-      perDay.set(item.plannedDate, day);
-    }
-    return perDay;
-  }, [printClient, printItems, units, capacity.perDay]);
+  // A impressão segue o filtro em tempo real (cliente/unidade/busca):
+  // filtrado, sai só o que está na tela — mapa do filtro na primeira
+  // página + planejamento a partir da segunda.
+  const printItems = filteredItems;
+  const printPerDayLoad = useMemo(
+    () => new Map(capacity.perDay),
+    [capacity.perDay],
+  );
 
   async function printPlan() {
     if (!items || printItems.length === 0) {
       notify(
-        printClient
-          ? `Sem planejamento de ${printClient} em ${MONTHS[month - 1]} de ${year} para imprimir.`
+        filterLabel
+          ? `Sem planejamento de ${filterLabel} em ${MONTHS[month - 1]} de ${year} para imprimir.`
           : `Sem planejamento em ${MONTHS[month - 1]} de ${year} para imprimir. Gere o planejamento do mês primeiro.`,
       );
       return;
@@ -520,6 +548,22 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       setPreparingPrint(false);
     }
     triggerPrint("plan");
+  }
+
+  async function printAnnual() {
+    if (preparingPrint) return;
+    if (filteredUnits.length === 0) {
+      notify(`Nenhuma unidade neste filtro para o planejamento anual de ${year}.`);
+      return;
+    }
+    setPreparingPrint(true);
+    try {
+      if (annualItems === null) await loadAnnual();
+      await onPreparePrintMap(filteredUnits);
+    } finally {
+      setPreparingPrint(false);
+    }
+    triggerPrint("annual");
   }
 
   const manualItems = useMemo(
@@ -565,7 +609,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   }
 
   return (
-    <section aria-label="Agenda mensal" className="min-w-0">
+    <section aria-label={viewMode === "anual" ? "Planejamento anual" : "Agenda mensal"} className="min-w-0">
       <div className="card shadow-sm max-[480px]:px-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
@@ -615,40 +659,97 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           </button>
           <span className="flex-1 max-[640px]:hidden" />
           <span className="min-w-0 text-muted text-[0.88rem] [overflow-wrap:anywhere] max-[640px]:flex-[1_1_100%] max-[640px]:text-center">
-            {counts.total} planejadas · {counts.done} concluídas
-            {counts.late > 0 ? ` · ${counts.late} atrasadas` : ""}
+            {viewMode === "anual"
+              ? `${filteredUnits.length} unidade${filteredUnits.length === 1 ? "" : "s"} · ${annualPlans.reduce((sum, plan) => sum + plan.total, 0)} visitas em ${year}`
+              : `${counts.total} planejadas · ${counts.done} concluídas${counts.late > 0 ? ` · ${counts.late} atrasadas` : ""}`}
+            {filterLabel ? ` · filtro: ${filterLabel}` : ""}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-2 mt-3.5 mb-4 min-[641px]:flex min-[641px]:flex-wrap">
-          <button className="btn btn-primary btn-small min-h-[48px] min-w-0 whitespace-normal col-span-2 min-[641px]:col-auto" type="button" onClick={generate} disabled={busy}>
-            Gerar planejamento do mês
+        <div className="segmented mt-3.5 w-full min-[641px]:w-auto" role="group" aria-label="Vista da agenda">
+          <button type="button" className={`flex-1 min-[641px]:flex-none ${viewMode === "mensal" ? "active" : ""}`} aria-pressed={viewMode === "mensal"} onClick={() => setViewMode("mensal")}>
+            Mensal
           </button>
-          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={openAdd} disabled={busy}>
-            Adicionar unidade
+          <button type="button" className={`flex-1 min-[641px]:flex-none ${viewMode === "anual" ? "active" : ""}`} aria-pressed={viewMode === "anual"} onClick={() => setViewMode("anual")}>
+            Anual
           </button>
-          <label className="flex min-w-0 items-center gap-2 text-[0.88rem] text-muted">
-            <span className="whitespace-nowrap">Imprimir:</span>
+        </div>
+        <div className="mt-3 grid gap-2" aria-label="Filtrar agenda">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por cliente">
+            <button type="button" className={`btn btn-small min-h-[44px] ${!filterClient ? "btn-primary" : ""}`} aria-pressed={!filterClient} onClick={() => { setFilterClient(""); setFilterUnitId(0); }}>
+              Todos os clientes
+            </button>
+            {clientOptions.map((label) => (
+              <button key={label} type="button" className={`btn btn-small min-h-[44px] ${filterClient === label ? "btn-primary" : ""}`} aria-pressed={filterClient === label} onClick={() => { setFilterClient(filterClient === label ? "" : label); setFilterUnitId(0); }}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-2 min-[641px]:grid-cols-[1fr_1fr_auto]">
             <select
-              className="min-h-[48px] min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-2 text-ink"
-              value={printClient}
-              onChange={(e) => setPrintClient(e.target.value)}
-              aria-label="Cliente para imprimir o planejamento"
+              className="min-h-[48px] min-w-0 rounded-[10px] border border-line bg-surface px-2 text-ink"
+              value={filterUnitId}
+              onChange={(e) => setFilterUnitId(Number(e.target.value))}
+              aria-label="Filtrar por unidade"
             >
-              <option value="">Todos os clientes</option>
-              {printClientOptions.map((label) => (
-                <option key={label} value={label}>
-                  {label}
-                </option>
-              ))}
+              <option value={0}>Todas as unidades</option>
+              {units
+                .filter((unit) => !filterClient || clientLabel(unit) === filterClient)
+                .map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.name} — {unit.routeGroup}
+                  </option>
+                ))}
             </select>
-          </label>
-          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null || preparingPrint}>
-            {preparingPrint
-              ? "Preparando mapa…"
-              : printClient
-                ? `🖨 Imprimir planejamento · ${printClient}`
-                : "🖨 Imprimir planejamento"}
-          </button>
+            <input
+              className="min-h-[48px] min-w-0 rounded-[10px] border border-line bg-surface px-3 text-ink"
+              type="search"
+              value={filterSearch}
+              onChange={(e) => setFilterSearch(e.target.value)}
+              placeholder="Buscar unidade, rota, endereço…"
+              aria-label="Buscar na agenda"
+            />
+            {filterActive && (
+              <button type="button" className="btn btn-small min-h-[48px]" onClick={() => { setFilterClient(""); setFilterUnitId(0); setFilterSearch(""); }}>
+                Limpar filtro
+              </button>
+            )}
+          </div>
+          {filterActive && (
+            <p className="m-0 text-muted text-[0.88rem]" role="status">
+              Mostrando só {filterLabel}: {filteredUnits.length} unidade{filteredUnits.length === 1 ? "" : "s"}
+              {viewMode === "mensal" ? ` · ${counts.total} planejada${counts.total === 1 ? "" : "s"} em ${MONTHS[month - 1]}` : ""}. A impressão segue este filtro.
+            </p>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2 mt-3.5 mb-4 min-[641px]:flex min-[641px]:flex-wrap">
+          {viewMode === "mensal" && (
+            <>
+              <button className="btn btn-primary btn-small min-h-[48px] min-w-0 whitespace-normal col-span-2 min-[641px]:col-auto" type="button" onClick={generate} disabled={busy}>
+                Gerar planejamento do mês
+              </button>
+              <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={openAdd} disabled={busy}>
+                Adicionar unidade
+              </button>
+            </>
+          )}
+          {viewMode === "mensal" ? (
+            <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null || preparingPrint}>
+              {preparingPrint
+                ? "Preparando mapa…"
+                : filterLabel
+                  ? `🖨 Imprimir planejamento · ${filterLabel}`
+                  : "🖨 Imprimir planejamento"}
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-small min-h-[48px] min-w-0 whitespace-normal col-span-2 min-[641px]:col-auto" type="button" onClick={printAnnual} disabled={busy || preparingPrint}>
+              {preparingPrint
+                ? "Preparando mapa…"
+                : filterLabel
+                  ? `🖨 Imprimir planejamento anual · ${filterLabel}`
+                  : `🖨 Imprimir planejamento anual de ${year}`}
+            </button>
+          )}
+          {viewMode === "mensal" && (
           <a
             className="btn btn-small min-h-[48px] min-w-0 whitespace-normal"
             href={`/api/agenda/export?month=${monthKey(year, month)}`}
@@ -665,12 +766,15 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           >
             📅 Exportar para Google Agenda (.ics)
           </a>
+          )}
           {selectedDay && (
             <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={() => setSelectedDay(null)}>
               Ver o mês todo
             </button>
           )}
         </div>
+        {viewMode === "mensal" && (
+        <>
         <div className="border-t border-line pt-4 mb-2 grid gap-3">
           <label className="field mb-0 min-w-0">
             <span>Técnicos disponíveis — padrão do mês (cada dia pode ter o seu, abaixo)</span>
@@ -991,9 +1095,87 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             );
           })}
         </div>
+        </>
+        )}
       </div>
 
-      {error && (
+      {viewMode === "anual" && (
+        <div className="grid gap-3">
+          <div className="card shadow-sm">
+            <h2 className="m-0 text-[1.08rem] font-bold text-ink">
+              Planejamento anual de {year}
+              {filterLabel ? ` · ${filterLabel}` : ""}
+            </h2>
+            <p className="m-0 mt-1 text-muted text-[0.9rem] leading-relaxed">
+              ✓ realizada (visita confirmada) · ○ planejada (agenda do mês
+              já gerada, data exata) · ◌ projetada (periodicidade, janela da
+              primeira/segunda semana — a data exata sai no planejamento do
+              mês) · — sem visita prevista. Use o filtro acima para ver e
+              imprimir só um cliente ou unidade.
+            </p>
+            {annualError && (
+              <div className="alert alert-error mt-3" role="alert">
+                {annualError}{" "}
+                <button type="button" className="font-semibold underline" onClick={() => void loadAnnual()}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
+            {annualItems === null && !annualError && (
+              <p className="m-0 mt-3 text-muted">Carregando o ano…</p>
+            )}
+            {annualItems !== null && annualPlans.length === 0 && (
+              <p className="m-0 mt-3 text-muted">Nenhuma unidade neste filtro.</p>
+            )}
+          </div>
+          {annualPlans.map((plan) => (
+            <section className="card shadow-sm min-w-0" key={plan.unit.id} aria-label={`Planejamento anual de ${plan.unit.name}`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-2">
+                <h3 className="m-0 min-w-0 text-[1.02rem] font-bold text-ink [overflow-wrap:anywhere]">
+                  {plan.unit.name}
+                </h3>
+                <span className="badge badge-neutral">{clientLabel(plan.unit)}</span>
+                <span className="badge badge-neutral">{plan.unit.serviceType ?? "—"}</span>
+                <span className="text-muted text-[0.88rem]">
+                  {plan.unit.frequencyMonths <= 1 ? "mensal" : `a cada ${plan.unit.frequencyMonths} meses`} · {plan.total} visitas em {year}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 min-[640px]:grid-cols-4 min-[1024px]:grid-cols-6">
+                {plan.entries.map((entry) => (
+                  <div
+                    key={entry.month}
+                    className={`min-w-0 rounded-xl border border-line px-2 py-2 ${
+                      entry.kind === "realizada"
+                        ? "bg-ok-bg"
+                        : entry.kind === "planejada"
+                          ? "bg-neutral-bg"
+                          : entry.kind === "projetada"
+                            ? "bg-warn-bg"
+                            : "bg-unit-bg opacity-60"
+                    }`}
+                  >
+                    <div className="text-[0.78rem] font-bold uppercase text-muted">
+                      {MONTHS[entry.month - 1].slice(0, 3)}
+                    </div>
+                    <div className="min-w-0 text-[0.86rem] font-semibold text-ink [overflow-wrap:anywhere]">
+                      {entry.kind === "realizada" || entry.kind === "planejada"
+                        ? entry.dates.map((d) => formatDate(d).slice(0, 5)).join(", ")
+                        : entry.kind === "projetada" && entry.windowStart && entry.windowEnd
+                          ? `${entry.windowStart.slice(8, 10)}–${entry.windowEnd.slice(8, 10)}/${String(entry.month).padStart(2, "0")}`
+                          : "—"}
+                    </div>
+                    <div className="text-[0.76rem] text-muted">
+                      {ANNUAL_KIND_LABEL[entry.kind]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {viewMode === "mensal" && error && (
         <div className="card shadow-sm">
           <div className="alert alert-error [overflow-wrap:anywhere]" role="alert">{error}</div>
           <button className="btn btn-primary btn-small min-h-[44px] max-[640px]:w-full" type="button" onClick={() => void load()}>
@@ -1002,17 +1184,19 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         </div>
       )}
 
-      {items === null && !error && <div className="card shadow-sm text-muted text-center px-3 py-7 max-[640px]:py-3.5">Carregando a agenda…</div>}
+      {viewMode === "mensal" && items === null && !error && <div className="card shadow-sm text-muted text-center px-3 py-7 max-[640px]:py-3.5">Carregando a agenda…</div>}
 
-      {items !== null && visibleDays.length === 0 && (
+      {viewMode === "mensal" && items !== null && visibleDays.length === 0 && (
         <div className="card shadow-sm text-muted text-center px-3 py-7 max-[640px]:py-3.5 [overflow-wrap:anywhere]">
           {selectedDay
             ? "Nada planejado neste dia."
-            : "Nada planejado neste mês ainda. Toque em “Gerar planejamento do mês”."}
+            : filterLabel
+              ? `Nada planejado para ${filterLabel} neste mês. Limpe o filtro ou gere o planejamento do mês.`
+              : "Nada planejado neste mês ainda. Toque em “Gerar planejamento do mês”."}
         </div>
       )}
 
-      {visibleDays.map(([day, dayItems]) => {
+      {viewMode === "mensal" && visibleDays.map(([day, dayItems]) => {
         const groupsInDay = [...new Set(dayItems.map((i) => i.routeGroup))];
         return (
           <section className="card shadow-sm min-w-0" key={day} aria-label={`Agenda de ${formatDate(day)}`}>
@@ -1189,10 +1373,29 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             month={month}
             available={available}
             perDayLoad={printPerDayLoad}
-            schedules={printClient ? new Map() : capacity.schedules}
+            schedules={filterActive ? new Map() : capacity.schedules}
             totalMinutes={capacity.totalMinutes}
             today={today}
-            title={printClient ? `${printTitle} · ${printClient}` : printTitle}
+            title={filterLabel ? `${printTitle} · ${filterLabel}` : printTitle}
+            responsible={printResponsible}
+            sedeAddress={sedeAddress}
+            clientLabel={clientLabel}
+            sede={sede}
+            mapImageUrl={printMapUrl}
+            groupOrder={groupOrder}
+          />,
+          document.body,
+        )}
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <PrintAnnual
+            plans={annualPlans}
+            year={year}
+            today={today}
+            title={printTitle}
+            filterLabel={filterLabel}
+            detailed={filterActive}
             responsible={printResponsible}
             sedeAddress={sedeAddress}
             clientLabel={clientLabel}

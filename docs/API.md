@@ -57,6 +57,7 @@ sortOrder, lat, lng`.
 | Método | Rota | Auth | Descrição |
 |---|---|---|---|
 | GET | `/api/agenda?month=AAAA-MM` | sessão | `{items[], availableCollaborators, dayCapacities{data: técnicos}}` |
+| GET | `/api/agenda?year=AAAA` | sessão | `{items[], year}` — itens do ano inteiro para a visão/impressão anual (projeção é calculada na tela, `lib/annual.ts`) |
 | POST | `/api/agenda` | sessão | adiciona item manual `{unitId, plannedDate, period, notes?}` |
 | PATCH | `/api/agenda/{id}` | sessão | muda data/período/nota (vira manual) |
 | DELETE | `/api/agenda/{id}` | sessão | remove item |

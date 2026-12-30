@@ -3,6 +3,28 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (7)
+
+- **Filtro em tempo real na agenda** (Misael, 2026-12-30):
+  filtrar por cliente (chips), unidade e/ou busca, combinável e
+  fácil de limpar, atualiza na hora calendário, lista por dia,
+  contagens, horários estimados e alertas — sem recarregar nem
+  regenerar o planejamento. O filtro ativo governa também a
+  impressão mensal (substitui o seletor "Imprimir" por cliente).
+  Função geral, para qualquer cliente/unidade atual e futuro.
+- **Planejamento anual**: vista Anual na agenda com os 12 meses de
+  cada unidade conforme a periodicidade — ✓ realizada (visita
+  confirmada), ○ planejada (agenda mensal já gerada, data exata),
+  ◌ projetada (janela da primeira/segunda semana, sem inventar dia
+  exato) e — sem visita prevista. Filtros em tempo real também
+  aqui; qualquer cliente/unidade em poucos toques. Projeção em
+  `lib/annual.ts`, itens do ano via `GET /api/agenda?year=AAAA`.
+- **Impressão anual**: mapa de rotas do filtro na primeira página
+  + tabela do ano a partir da segunda (filtrado: detalhe mês ×
+  visita por unidade, com cabeçalho do cliente; geral: matriz
+  unidade × mês), A4 paisagem, papel claro mesmo em tema escuro,
+  sem página em branco (modo "annual" em `components/print.ts`).
+
 ## 2026-12-30 (6)
 
 - **Novo tipo de serviço “Portas Corta-Fogo”** (Misael,

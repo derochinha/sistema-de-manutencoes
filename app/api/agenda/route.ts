@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   loadAgenda,
   loadAvailableCollaborators,
+  loadAgendaYear,
   loadDayCapacities,
   todayIso,
 } from "@/lib/agenda-db";
@@ -17,11 +18,22 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Lista os itens da agenda de um mês (?month=AAAA-MM). */
+/** Lista os itens da agenda de um mês (?month=AAAA-MM) ou de um
+ * ano inteiro (?year=AAAA, visão anual). */
 export async function GET(request: NextRequest) {
   return handle(async () => {
     const user = await requireUser();
     if (isErrorResponse(user)) return user;
+
+    const yearParam = request.nextUrl.searchParams.get("year");
+    if (yearParam !== null) {
+      const year = Number(yearParam);
+      if (!Number.isInteger(year) || year < 2020 || year > 2100) {
+        return jsonError("Ano inválido.", 400);
+      }
+      const items = await loadAgendaYear(year);
+      return NextResponse.json({ items, year });
+    }
 
     const parsed =
       parseMonth(request.nextUrl.searchParams.get("month")) ??

@@ -475,6 +475,7 @@
    padrão (A3) e geravam uma primeira página em branco. */
 .print-board,
 .print-plan,
+.print-annual,
 .print-report,
 .print-proposal {
   display: none;
@@ -486,6 +487,11 @@
 }
 
 @page plan {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@page annual {
   size: A4 landscape;
   margin: 10mm;
 }
@@ -541,7 +547,7 @@
 
   /* Quadro (padrão/Ctrl+P): só a folha do quadro, filha direta da
      shell; o conteúdo da tela fica fora. */
-  body:not([data-print="plan"]):not([data-print="report"]):not([data-print="proposal"]) .shell > *:not(.print-board) {
+  body:not([data-print="plan"]):not([data-print="annual"]):not([data-print="report"]):not([data-print="proposal"]) .shell > *:not(.print-board) {
     display: none !important;
   }
 
@@ -565,7 +571,8 @@
   /* Planejamento mensal: folha em portal direto no body (como
      relatório/proposta), então o app inteiro sai e a primeira
      página já é o mapa de rotas — sem página em branco antes. */
-  body[data-print="plan"] .shell {
+  body[data-print="plan"] .shell,
+  body[data-print="annual"] .shell {
     display: none !important;
   }
 
@@ -584,7 +591,7 @@
     print-color-adjust: exact;
   }
 
-  body:not([data-print="plan"]):not([data-print="report"]):not([data-print="proposal"]) .print-board {
+  body:not([data-print="plan"]):not([data-print="annual"]):not([data-print="report"]):not([data-print="proposal"]) .print-board {
     display: block;
   }
 
@@ -598,6 +605,104 @@
 
   body[data-print="plan"] .print-plan {
     display: block;
+  }
+
+  /* Planejamento anual: mesma folha A4 paisagem em portal, mapa do
+     filtro na primeira página e tabela do ano a partir da segunda. */
+  .print-annual {
+    page: annual;
+    color: #111;
+    font-family: inherit;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body[data-print="annual"] .print-annual {
+    display: block;
+  }
+
+  .pa-unit {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+
+  .pa-address {
+    font-size: 9.5pt;
+    color: #555;
+    margin: 4px 2px 2px;
+  }
+
+  .pa-table,
+  .pa-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+  }
+
+  .pa-table th,
+  .pa-matrix th {
+    background: var(--brand);
+    color: #fff;
+    font-size: 9pt;
+    text-align: left;
+    padding: 4px 6px;
+    text-transform: capitalize;
+  }
+
+  .pa-table td,
+  .pa-matrix td {
+    border-bottom: 1px solid #ddd;
+    padding: 3.5px 6px;
+    font-size: 9.5pt;
+    vertical-align: middle;
+  }
+
+  .pa-month {
+    font-weight: 700;
+    text-transform: capitalize;
+    white-space: nowrap;
+  }
+
+  .pa-obs {
+    min-width: 90px;
+  }
+
+  .pa-kind {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .pa-kind-realizada {
+    color: var(--ok);
+  }
+
+  .pa-kind-planejada {
+    color: #444;
+  }
+
+  .pa-kind-projetada {
+    color: #8a6d00;
+  }
+
+  .pa-kind-sem-visita {
+    color: #aaa;
+  }
+
+  .pa-matrix-unit {
+    min-width: 150px;
+  }
+
+  .pa-matrix-unit small {
+    display: block;
+    color: #666;
+    font-size: 8pt;
+    font-weight: 400;
+  }
+
+  .pa-cell {
+    white-space: nowrap;
+    text-align: center;
+    font-size: 8.5pt;
   }
 
   /* ----- Planejamento mensal impresso ----- */
