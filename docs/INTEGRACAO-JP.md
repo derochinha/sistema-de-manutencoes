@@ -20,19 +20,22 @@
 - Deep link por tela: `?view=painel|agenda|unidades|ncs|pendencias`
   (a navegação interna mantém o parâmetro atualizado).
 
-## Modo embutido (já no código)
+## Modo embutido oficial (padrão desde 2026-12-30)
 
-Quando o módulo roda dentro do JP Gestão, a sidebar, a topbar e a
-barra inferior próprias somem e só o conteúdo do módulo aparece,
-com uma navegação interna compacta em abas. Ativação:
+Misael testou o modo embutido (`?embed=1`) e aprovou: o sistema
+funciona **oficialmente assim, por padrão, sem barra lateral nem
+topbar próprias** — só o conteúdo do módulo, com navegação interna
+(abas no desktop, barra inferior no celular) e busca/alertas/sair
+compactos. É o formato em que ele será agregado ao JP Gestão.
 
-- `?embed=1` na URL (persistido na sessão do navegador;
-  `?embed=0` volta ao standalone);
-- automaticamente quando a página está dentro de um **iframe**.
+- Padrão (sem parâmetro, inclusive em iframe): embutido.
+- `?embed=0` volta temporariamente ao standalone com o chrome
+  completo (sidebar/topbar), persistido na sessão; `?embed=1`
+  desfaz e volta ao padrão embutido.
 
-Standalone (uso atual em https://sistema-de-manutencoes.vercel.app)
-não muda. Impressões, exportações e regras de negócio são as
-mesmas nos dois modos.
+Impressões, exportações e regras de negócio são as mesmas nos
+dois modos. A impressão da agenda mensal abre com o **mapa de
+rotas** das unidades planejadas do mês na primeira página.
 
 ## Tema (já no código)
 
@@ -49,7 +52,7 @@ oficial quando a empresa enviar.
 
 | Responsabilidade | Host (JP Gestão) | Módulo Manutenções |
 |---|---|---|
-| Sidebar, topbar, breadcrumb geral | ✔ (modo embutido) | só no standalone |
+| Sidebar, topbar, breadcrumb geral | ✔ | só com `?embed=0` (standalone temporário) |
 | Identidade visual/tokens | valores oficiais | consome os tokens |
 | Usuário logado | a definir (SSO) | login próprio hoje |
 | Agenda, unidades, NCs, relatórios, propostas | — | ✔ (banco próprio) |

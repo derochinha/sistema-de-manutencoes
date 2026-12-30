@@ -62,9 +62,12 @@ Postgres — ver `docs/ARQUITETURA.md`.
   Desde 2026-12-30 (print do Painel AGM) o sistema se apresenta como
   **módulo Manutenções do JP Gestão** (grupo Gestão & Qualidade,
   breadcrumb do host, KPIs/performance/analítico de riscos com dados
-  reais) e tem **modo embutido** (`?embed=1` ou iframe: sem
-  sidebar/topbar próprias, só o conteúdo com abas internas; deep
-  link `?view=`). Identidade em `lib/module.ts`, tokens de tema em
+  reais) e funciona no **modo embutido oficial** (padrão aprovado
+  por Misael em 2026-12-30: sem sidebar/topbar próprias, só o
+  conteúdo do módulo com abas no desktop e barra inferior no
+  celular; `?embed=0` volta temporariamente ao standalone; deep
+  link `?view=`). A impressão da agenda mensal abre com o mapa de
+  rotas do mês na primeira página. Identidade em `lib/module.ts`, tokens de tema em
   `app/globals.css`; guia e decisões em aberto em
   `docs/INTEGRACAO-JP.md`.
 - Esta cópia é pública: **nunca** colocar dados reais de clientes nela.

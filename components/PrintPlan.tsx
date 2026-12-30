@@ -1,6 +1,11 @@
 "use client";
 
 import { BrandMark } from "./BrandMark";
+import {
+  RouteMapFigure,
+  routeMapGroups,
+  type PrintSede,
+} from "./PrintRouteMap";
 import { formatDate, MONTH_NAMES } from "@/lib/routes";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 import {
@@ -54,10 +59,15 @@ interface DayPlan {
 }
 
 /**
- * Folha imprimível do planejamento mensal (aba Agenda): dias de rota com
- * período, agrupamento, paradas na ordem, status e carga estimada.
- * Oculta na tela; só aparece na impressão no modo "plan"
- * (ver components/print.ts e o CSS @media print em globals.css).
+ * Folha imprimível do planejamento mensal (aba Agenda): primeira
+ * página com o mapa de rotas das unidades planejadas no mês e, na
+ * sequência, os dias de rota com período, agrupamento, paradas na
+ * ordem, status e carga estimada. Oculta na tela; só aparece na
+ * impressão no modo "plan" (ver components/print.ts e o CSS
+ * @media print em globals.css). Renderizada em portal direto no
+ * body (components/Agenda.tsx): aninhada na tela, os ancestrais na
+ * página padrão geravam uma primeira página em branco antes da
+ * folha A4 nomeada.
  */
 export function PrintPlan({
   items,
@@ -73,6 +83,9 @@ export function PrintPlan({
   responsible,
   sedeAddress,
   clientLabel,
+  sede,
+  mapImageUrl,
+  groupOrder,
 }: {
   items: AgendaItem[];
   units: Unit[];
@@ -88,6 +101,12 @@ export function PrintPlan({
   responsible?: string;
   sedeAddress: string;
   clientLabel: (unit: { client: Unit["client"] }) => string;
+  /** Sede com coordenadas, para o mapa de rotas da primeira página. */
+  sede: PrintSede;
+  /** PNG do mapa com ruas já gerado, ou null p/ esquemático. */
+  mapImageUrl?: string | null;
+  /** Numeração estável dos agrupamentos (todas as unidades). */
+  groupOrder?: Map<string, number>;
 }) {
   const unitById = new Map(units.map((u) => [u.id, u]));
   const sorted = [...items].sort((a, b) => {
@@ -121,6 +140,14 @@ export function PrintPlan({
   }
 
   const monthLabel = `${MONTHS[month - 1]} de ${year}`;
+  const plannedUnitIds = new Set(items.map((item) => item.unitId));
+  const mapGroups = routeMapGroups(
+    units.filter((unit) => plannedUnitIds.has(unit.id)),
+    groupOrder,
+  );
+  const plannedDateByUnit = new Map(
+    items.map((item) => [item.unitId, item.plannedDate]),
+  );
   const generatedAt = formatDate(
     `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`,
   );
@@ -140,6 +167,51 @@ export function PrintPlan({
           horários estimados) · Gerado em {generatedAt}
         </p>
       </header>
+
+      {days.length > 0 && (
+        <section className="pp-map-page">
+          <h2>Mapa de rotas — {monthLabel}</h2>
+          <div className="pp-map-layout">
+            <div className="pp-map-figure">
+              <RouteMapFigure
+                groups={mapGroups}
+                sede={sede}
+                mapImageUrl={mapImageUrl}
+              />
+            </div>
+            <div className="pp-map-legend">
+              {mapGroups.map((g) => (
+                <div className="pp-legend-group" key={g.group}>
+                  <p
+                    className="pp-legend-head"
+                    style={{ background: g.color }}
+                  >
+                    {g.index + 1}. {g.group} · {clientLabel(g.units[0])}
+                  </p>
+                  <ul>
+                    {g.units.map((unit) => (
+                      <li key={unit.id}>
+                        <strong>{unit.name}</strong>
+                        <span>
+                          {plannedDateByUnit.get(unit.id)
+                            ? formatDate(plannedDateByUnit.get(unit.id)!)
+                            : ""}
+                          {unit.lat === null || unit.lng === null
+                            ? " · sem coordenadas no mapa"
+                            : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="pp-legend-sede">
+                ★ {sede.label}: {sede.address}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {days.length === 0 ? (
         <p className="pp-empty">

@@ -29,7 +29,8 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
    atualização (PDFs fora dos repos/zip).
 7. `docs/INTEGRACAO-JP.md` — como agregar este sistema ao JP
    Gestão de Negócios como módulo **Manutenções** (grupo Gestão &
-   Qualidade): identidade do módulo, modo embutido (`?embed=1`/iframe),
+   Qualidade): identidade do módulo, modo embutido oficial (padrão sem
+   barra lateral; `?embed=0` volta ao standalone),
    tokens de tema, rotas/API e decisões em aberto para a empresa.
 8. `CHANGELOG.md` — histórico datado das entregas.
 

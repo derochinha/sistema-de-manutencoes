@@ -2,9 +2,9 @@
  * Identidade do módulo "Manutenções" dentro do sistema principal da
  * Jumper Elétrica (JP Gestão de Negócios).
  *
- * O Sistema de Manutenções nasceu standalone, mas deve ser agregado
- * ao JP Gestão como subsistema (decisão de Misael em 2026-12-30, a
- * partir do print do Painel AGM). Este arquivo concentra os nomes
+ * O Sistema de Manutenções nasceu standalone e virou oficialmente
+ * o módulo embutido do JP Gestão (decisões de Misael em 2026-12-30,
+ * a partir do print do Painel AGM e do teste do modo embed). Este arquivo concentra os nomes
  * que o host usa para montar breadcrumb e navegação, para a troca
  * de identidade ser pontual quando a integração acontecer.
  * Ver docs/INTEGRACAO-JP.md.
@@ -42,31 +42,30 @@ export function isModuleView(value: string | null): value is ModuleView {
 }
 
 /**
- * Modo embutido: quando o módulo roda dentro do JP Gestão (iframe ou
- * rota do host), a sidebar/topbar próprias somem e só o conteúdo do
- * módulo aparece, com navegação interna compacta. Ativação:
- *   - `?embed=1` na URL (persistido na sessão; `?embed=0` desliga);
- *   - automaticamente quando a página está dentro de um iframe.
- * Standalone (uso atual) não muda: sem parâmetro e fora de iframe,
- * o chrome completo continua. A autenticação é a mesma nos dois
- * modos — SSO com o host é decisão em aberto (docs/INTEGRACAO-JP.md).
+ * Modo embutido OFICIAL (decisão de Misael em 2026-12-30, depois de
+ * testar o `?embed=1`): o sistema funciona por padrão sem sidebar/
+ * topbar próprias — só o conteúdo do módulo com navegação interna
+ * (abas no desktop, barra inferior no celular), como subsistema do
+ * JP Gestão. `?embed=0` volta temporariamente ao standalone com o
+ * chrome completo (persistido na sessão; `?embed=1` desfaz). A
+ * autenticação é a mesma nos dois modos — SSO com o host é decisão
+ * em aberto (docs/INTEGRACAO-JP.md).
  */
 export function detectEmbedded(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return true;
   try {
     const params = new URLSearchParams(window.location.search);
     const embed = params.get("embed");
     if (embed === "1" || embed === "true") {
-      window.sessionStorage.setItem("jp-embed", "1");
+      window.sessionStorage.removeItem("jp-embed");
       return true;
     }
     if (embed === "0" || embed === "false") {
-      window.sessionStorage.removeItem("jp-embed");
+      window.sessionStorage.setItem("jp-embed", "0");
       return false;
     }
-    if (window.sessionStorage.getItem("jp-embed") === "1") return true;
-    return window.self !== window.top;
+    return window.sessionStorage.getItem("jp-embed") !== "0";
   } catch {
-    return false;
+    return true;
   }
 }

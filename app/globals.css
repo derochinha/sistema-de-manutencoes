@@ -381,10 +381,14 @@
 }
 
 /* ---------- Folhas imprimíveis (quadro e planejamento) ----------
-   Dois prints coexistem: body[data-print="board"] imprime o quadro
-   mapa/checklist; body[data-print="plan"] imprime o planejamento
-   mensal. Sem data-print (Ctrl+P), sai o quadro, como antes.
-   Páginas nomeadas dão o tamanho de cada folha. */
+   Os prints coexistem: body[data-print="board"] imprime o quadro
+   mapa/checklist (A3); body[data-print="plan"] imprime a agenda
+   mensal (A4 paisagem, mapa de rotas na primeira página);
+   "report"/"proposal" são as folhas A4 retrato. Sem data-print
+   (Ctrl+P), sai o quadro, como antes. Páginas nomeadas dão o
+   tamanho de cada folha — por isso as folhas A4 vivem em portal
+   direto no body: aninhadas na tela, os ancestrais caíam na página
+   padrão (A3) e geravam uma primeira página em branco. */
 .print-board,
 .print-plan,
 .print-report,
@@ -422,6 +426,13 @@
     background: #fff !important;
   }
 
+  /* A shell tem min-height de tela cheia; no papel isso viraria uma
+     página extra em branco. */
+  .shell {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
   /* Chrome do app (sidebar, topbar, barra inferior, toast) nunca
      vaza para o papel. */
   .app-chrome {
@@ -451,17 +462,10 @@
     page: proposal;
   }
 
-  /* Planejamento: a folha vive dentro da agenda, dentro do conteúdo;
-     esconde tudo que não é ancestral dela nem ela mesma. */
-  body[data-print="plan"] .shell > *:not(:has(.print-plan)) {
-    display: none !important;
-  }
-
-  body[data-print="plan"] .shell > * > *:not(:has(.print-plan)):not(.print-plan) {
-    display: none !important;
-  }
-
-  body[data-print="plan"] .shell :has(> .print-plan) > *:not(.print-plan) {
+  /* Planejamento mensal: folha em portal direto no body (como
+     relatório/proposta), então o app inteiro sai e a primeira
+     página já é o mapa de rotas — sem página em branco antes. */
+  body[data-print="plan"] .shell {
     display: none !important;
   }
 
@@ -516,6 +520,91 @@
     font-size: 10pt;
     color: #444;
     margin: 0;
+  }
+
+  /* Primeira página da agenda impressa: mapa de rotas + legenda.
+     Altura travada para caber numa página A4 paisagem (área útil
+     ≈ 277 × 190 mm com as margens de 10 mm) sem cortar nem vazar
+     para uma página em branco. */
+  .pp-map-page {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .pp-map-page h2 {
+    font-size: 14pt;
+    margin: 0 0 6px;
+    color: var(--brand);
+  }
+
+  .pp-map-layout {
+    display: block;
+  }
+
+  .pp-map-figure {
+    float: left;
+    width: 64%;
+    margin: 0 14px 6px 0;
+    border: 1.5px solid #888;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pp-map-figure img,
+  .pp-map-figure svg {
+    display: block;
+    width: 100%;
+    height: 136mm;
+    object-fit: contain;
+    background: #f4f6f4;
+  }
+
+  .pp-map-figure svg {
+    aspect-ratio: 780 / 1040;
+  }
+
+  .pp-map-legend {
+    overflow: hidden;
+  }
+
+  .pp-legend-group {
+    break-inside: avoid;
+    margin-bottom: 5px;
+  }
+
+  .pp-legend-head {
+    color: #fff;
+    font-weight: 700;
+    font-size: 9pt;
+    padding: 2.5px 8px;
+    border-radius: 5px;
+    margin: 0 0 2px;
+  }
+
+  .pp-legend-group ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 2px;
+  }
+
+  .pp-legend-group li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 8.5pt;
+    padding: 1px 0;
+    border-bottom: 1px solid #e3e3e3;
+  }
+
+  .pp-legend-group li span {
+    color: #555;
+    white-space: nowrap;
+  }
+
+  .pp-legend-sede {
+    font-size: 8.5pt;
+    color: #444;
+    margin: 4px 2px 0;
   }
 
   .pp-empty {

@@ -154,9 +154,10 @@ export default function HomePage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<View>("painel");
-  // Modo embutido no JP Gestão (?embed=1 ou iframe): sem sidebar/
-  // topbar próprias, só o conteúdo do módulo. Ver lib/module.ts.
-  const [embedded, setEmbedded] = useState(false);
+  // Modo embutido oficial do JP Gestão: sem sidebar/topbar próprias
+  // por padrão, só o conteúdo do módulo (?embed=0 volta ao
+  // standalone). Ver lib/module.ts.
+  const [embedded, setEmbedded] = useState(true);
   const [moduleGroupOpen, setModuleGroupOpen] = useState(true);
   const [agendaRisk, setAgendaRisk] = useState<{
     teamViolations: number;
@@ -281,24 +282,21 @@ export default function HomePage() {
   }
 
   /**
-   * Imprimir mapa/quadro: gera antes a imagem do mapa com ruas
-   * (tiles OpenStreetMap) e só então abre a impressão. Se os tiles
-   * falharem (sem internet), imprime com o mapa esquemático.
+   * Prepara a imagem do mapa com ruas (tiles OpenStreetMap) para um
+   * conjunto de unidades, reaproveitando a anterior quando o conjunto
+   * é o mesmo. Sem internet, limpa a imagem e a folha impressa cai no
+   * mapa esquemático. Usada pelo quadro e pela agenda (primeira
+   * página da impressão é o mapa de rotas do mês).
    */
-  async function handlePrintBoard() {
-    if (preparingPrint) return;
+  async function preparePrintMap(subset: Unit[]) {
     const order = groupOrder(units);
-    const located = units
+    const located = subset
       .filter((u) => u.lat !== null && u.lng !== null)
       .map((unit) => ({ unit, groupIndex: order.get(unit.routeGroup) ?? 0 }));
     const signature = located
       .map(({ unit }) => `${unit.id}:${unit.lat},${unit.lng}:${unit.name}`)
       .join("|");
-    if (printMapUrl && printMapSignature.current === signature) {
-      triggerPrint("board");
-      return;
-    }
-    setPreparingPrint(true);
+    if (printMapUrl && printMapSignature.current === signature) return;
     try {
       const url = await generatePrintMapImage(located, {
         lat: SEDE_COORDS.lat,
@@ -310,8 +308,17 @@ export default function HomePage() {
       // Espera a imagem entrar no DOM antes de abrir a prévia.
       await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
     } catch {
+      printMapSignature.current = "";
       setPrintMapUrl(null);
       notify("Não consegui baixar o mapa com ruas; imprimindo o esquemático.");
+    }
+  }
+
+  async function handlePrintBoard() {
+    if (preparingPrint) return;
+    setPreparingPrint(true);
+    try {
+      await preparePrintMap(units);
     } finally {
       setPreparingPrint(false);
     }
@@ -465,7 +472,7 @@ export default function HomePage() {
     setView(next);
     window.scrollTo({ top: 0 });
     // Deep link do módulo: o host pode abrir direto numa tela com
-    // ?view=agenda (combinado com ?embed=1 no modo embutido).
+    // ?view=agenda (deep link do módulo embutido).
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("view", next);
@@ -935,24 +942,72 @@ export default function HomePage() {
         </header>
         )}
 
-        <div className={`app-content mx-auto max-w-[1240px] px-4 pt-6 sm:px-6 ${embedded ? "pb-12" : "pb-28 lg:pb-12"}`}>
+        <div className="app-content mx-auto max-w-[1240px] px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
           {embedded && (
-            /* Navegação interna compacta do módulo embutido: o host
-               mostra o grupo, as telas do módulo ficam aqui. */
-            <nav className="tabs mb-6" aria-label={`Telas do módulo ${MODULE.moduleName}`}>
-              {navItems.map((item) => (
-                <button
-                  key={item.view}
-                  type="button"
-                  className={view === item.view ? "active" : ""}
-                  aria-current={view === item.view ? "page" : undefined}
-                  onClick={() => goTo(item.view)}
-                >
-                  {item.label}
-                  {item.badge !== undefined ? ` (${item.badge})` : ""}
-                </button>
-              ))}
-            </nav>
+            /* Navegação interna do módulo embutido oficial: abas no
+               desktop (no celular quem navega é a barra inferior,
+               sem duplicar) + busca, alertas e sair compactos, já
+               que não há sidebar/topbar próprias. */
+            <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <nav className="tabs hidden min-w-0 flex-1 lg:flex" aria-label={`Telas do módulo ${MODULE.moduleName}`}>
+                {navItems.map((item) => (
+                  <button
+                    key={item.view}
+                    type="button"
+                    className={view === item.view ? "active" : ""}
+                    aria-current={view === item.view ? "page" : undefined}
+                    onClick={() => goTo(item.view)}
+                  >
+                    {item.label}
+                    {item.badge !== undefined ? ` (${item.badge})` : ""}
+                  </button>
+                ))}
+              </nav>
+              <label className="relative min-w-[200px] flex-1 lg:max-w-[360px] lg:flex-none">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+                  <Icon d={ICONS.search} size={17} />
+                </span>
+                <input
+                  ref={searchRef}
+                  className="min-h-[44px] w-full rounded-lg border border-line bg-[#f7f9fb] pr-16 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-white focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+                  type="search"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    if (e.target.value.trim()) setView("unidades");
+                  }}
+                  placeholder="Buscar unidade"
+                  aria-label="Buscar unidade"
+                />
+                <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted sm:block">
+                  Ctrl K
+                </kbd>
+              </label>
+              <button
+                type="button"
+                className="relative grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:text-ink"
+                onClick={() => goTo("pendencias")}
+                aria-label={`Pendências, prazos de relatório e NCs restritivas antigas em atenção: ${bellCount}`}
+                title="Pendências"
+              >
+                <Icon d={ICONS.bell} />
+                {bellCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-white" aria-hidden="true" />
+                )}
+              </button>
+              <span className="hidden text-[0.88rem] text-muted md:block">
+                {user.name} · {user.isAdmin ? "Administrador" : "Usuário"}
+              </span>
+              <button
+                type="button"
+                className="grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:text-ink"
+                onClick={logout}
+                aria-label="Sair"
+                title="Sair"
+              >
+                <Icon d={ICONS.logout} />
+              </button>
+            </div>
           )}
           {view === "painel" && (
             <>
@@ -1203,6 +1258,10 @@ export default function HomePage() {
                 printTitle="Jumper Elétrica"
                 printResponsible="Líder de Operações Técnicas: Misael Rocha"
                 sedeAddress={SEDE}
+                sede={{ label: "Sede", address: SEDE, lat: SEDE_COORDS.lat, lng: SEDE_COORDS.lng }}
+                printMapUrl={printMapUrl}
+                groupOrder={groupOrder(units)}
+                onPreparePrintMap={preparePrintMap}
               />
             </>
           )}
@@ -1280,14 +1339,14 @@ export default function HomePage() {
                 </button>
                 {user.isAdmin && (
                   <>
-                    <a className="btn max-[640px]:flex-[1_1_calc(50%-6px)] lg:hidden" href="/api/export" download>
+                    <a className={`btn max-[640px]:flex-[1_1_calc(50%-6px)] ${embedded ? "" : "lg:hidden"}`} href="/api/export" download>
                       Exportar dados (JSON)
                     </a>
-                    <a className="btn max-[640px]:flex-[1_1_calc(50%-6px)] lg:hidden" href="/api/export?format=csv" download>
+                    <a className={`btn max-[640px]:flex-[1_1_calc(50%-6px)] ${embedded ? "" : "lg:hidden"}`} href="/api/export?format=csv" download>
                       Exportar unidades (CSV)
                     </a>
                     <button
-                      className="btn max-[640px]:flex-[1_1_calc(50%-6px)] lg:hidden"
+                      className={`btn max-[640px]:flex-[1_1_calc(50%-6px)] ${embedded ? "" : "lg:hidden"}`}
                       type="button"
                       onClick={() => setShowUsers(true)}
                     >
@@ -1631,8 +1690,8 @@ export default function HomePage() {
         </div>
 
         {/* Barra inferior (celular/tablet): navegação com uma mão.
-            No modo embutido, quem navega é o host. */}
-        {!embedded && (
+            No modo embutido oficial ela é a navegação do módulo no
+            celular (as abas ficam no desktop, sem duplicar). */}
         <nav
           className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
@@ -1673,7 +1732,6 @@ export default function HomePage() {
             ))}
           </ul>
         </nav>
-        )}
       </div>
 
       {selected && (

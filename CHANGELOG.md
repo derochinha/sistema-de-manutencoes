@@ -3,6 +3,23 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (2)
+
+- **Modo embutido oficial**: Misael aprovou a interface sem barra
+  lateral e o sistema passou a funcionar assim por padrão — só o
+  conteúdo do módulo, abas no desktop, barra inferior no celular,
+  busca (Ctrl+K), alertas e sair compactos; administração/exportações
+  acessíveis em Unidades e rotas. `?embed=0` volta temporariamente
+  ao standalone com sidebar/topbar (persistido na sessão).
+- **Impressão da agenda mensal**: corrigida a primeira página em
+  branco (a folha A4 aninhada na tela gerava uma página padrão A3
+  vazia antes; agora a folha vive em portal direto no body, como
+  relatório/proposta, e a shell não força altura de tela no papel).
+  Nesse lugar, a primeira página passou a ser o **mapa de rotas**
+  das unidades planejadas do mês (mapa com ruas OpenStreetMap,
+  esquemático sem internet, legenda por agrupamento com as datas),
+  seguido das páginas do planejamento.
+
 ## 2026-12-30
 
 - **Interface no padrão do Painel AGM + adaptação a subsistema do

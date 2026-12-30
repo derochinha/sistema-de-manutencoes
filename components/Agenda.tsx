@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "./api";
 import { PrintPlan } from "./PrintPlan";
+import type { PrintSede } from "./PrintRouteMap";
 import { triggerPrint } from "./print";
 import { formatDate, MONTH_NAMES } from "@/lib/routes";
 import {
@@ -105,6 +107,12 @@ interface AgendaProps {
   printTitle: string;
   printResponsible?: string;
   sedeAddress: string;
+  /** Sede com coordenadas + mapa de rotas da impressão da agenda. */
+  sede: PrintSede;
+  printMapUrl: string | null;
+  groupOrder: Map<string, number>;
+  /** Gera (ou reaproveita) a imagem do mapa das unidades do mês. */
+  onPreparePrintMap: (plannedUnits: Unit[]) => Promise<void>;
 }
 
 type Sheet =
@@ -113,7 +121,7 @@ type Sheet =
   | { kind: "move-group"; routeGroup: string; date: string; period: AgendaPeriod }
   | null;
 
-export function Agenda({ units, today, notify, clientLabel, printTitle, printResponsible, sedeAddress }: AgendaProps) {
+export function Agenda({ units, today, notify, clientLabel, printTitle, printResponsible, sedeAddress, sede, printMapUrl, groupOrder, onPreparePrintMap }: AgendaProps) {
   // No fim do mês, já abre no mês seguinte (planejamento).
   const initial = useMemo<[number, number]>(() => {
     const y = today.getFullYear();
@@ -383,12 +391,25 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     }
   }
 
-  function printPlan() {
+  const [preparingPrint, setPreparingPrint] = useState(false);
+
+  async function printPlan() {
     if (!items || items.length === 0) {
       notify(
         `Sem planejamento em ${MONTHS[month - 1]} de ${year} para imprimir. Gere o planejamento do mês primeiro.`,
       );
       return;
+    }
+    if (preparingPrint) return;
+    // Primeira página da impressão é o mapa de rotas: gera a imagem
+    // com ruas das unidades planejadas antes de abrir a prévia (sem
+    // internet, a folha cai no mapa esquemático).
+    setPreparingPrint(true);
+    try {
+      const plannedIds = new Set(items.map((item) => item.unitId));
+      await onPreparePrintMap(units.filter((unit) => plannedIds.has(unit.id)));
+    } finally {
+      setPreparingPrint(false);
     }
     triggerPrint("plan");
   }
@@ -497,8 +518,8 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={openAdd} disabled={busy}>
             Adicionar unidade
           </button>
-          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null}>
-            🖨 Imprimir planejamento
+          <button className="btn btn-small min-h-[48px] min-w-0 whitespace-normal" type="button" onClick={printPlan} disabled={busy || items === null || preparingPrint}>
+            {preparingPrint ? "Preparando mapa…" : "🖨 Imprimir planejamento"}
           </button>
           <a
             className="btn btn-small min-h-[48px] min-w-0 whitespace-normal"
@@ -1019,21 +1040,28 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         );
       })}
 
-      <PrintPlan
-        items={items ?? []}
-        units={units}
-        year={year}
-        month={month}
-        available={available}
-        perDayLoad={new Map(capacity.perDay)}
-        schedules={capacity.schedules}
-        totalMinutes={capacity.totalMinutes}
-        today={today}
-        title={printTitle}
-        responsible={printResponsible}
-        sedeAddress={sedeAddress}
-        clientLabel={clientLabel}
-      />
+      {typeof document !== "undefined" &&
+        createPortal(
+          <PrintPlan
+            items={items ?? []}
+            units={units}
+            year={year}
+            month={month}
+            available={available}
+            perDayLoad={new Map(capacity.perDay)}
+            schedules={capacity.schedules}
+            totalMinutes={capacity.totalMinutes}
+            today={today}
+            title={printTitle}
+            responsible={printResponsible}
+            sedeAddress={sedeAddress}
+            clientLabel={clientLabel}
+            sede={sede}
+            mapImageUrl={printMapUrl}
+            groupOrder={groupOrder}
+          />,
+          document.body,
+        )}
 
       {sheet && (
         <div className="fixed inset-0 bg-[rgba(24,26,30,0.58)] z-40 grid items-end justify-items-center min-[720px]:place-items-center min-[720px]:p-6" role="dialog" aria-modal="true">
