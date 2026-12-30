@@ -27,7 +27,11 @@ o `docs/HANDOFF.md` e o `CHANGELOG.md`.
    CBMMG/MG, regras, revogadas, citações dos POPs, mapa serviço →
    normas, divergências, verificação de 29/12/2026 e rito de
    atualização (PDFs fora dos repos/zip).
-7. `CHANGELOG.md` — histórico datado das entregas.
+7. `docs/INTEGRACAO-JP.md` — como agregar este sistema ao JP
+   Gestão de Negócios como módulo **Manutenções** (grupo Gestão &
+   Qualidade): identidade do módulo, modo embutido (`?embed=1`/iframe),
+   tokens de tema, rotas/API e decisões em aberto para a empresa.
+8. `CHANGELOG.md` — histórico datado das entregas.
 
 ## Estado atual em resumo (2026-12-29)
 

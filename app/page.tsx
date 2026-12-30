@@ -31,20 +31,30 @@ import {
   visitedInMonth,
   whatsappShareUrl,
 } from "@/lib/routes";
-import type { AppState, AuthStatus, Unit, User } from "@/lib/types";
+import type {
+  AgendaItem,
+  AppState,
+  AuthStatus,
+  Unit,
+  User,
+} from "@/lib/types";
+import {
+  MODULE,
+  MODULE_SCREENS,
+  detectEmbedded,
+  isModuleView,
+  type ModuleView,
+} from "@/lib/module";
+import { minimumTechnicians } from "@/lib/agenda";
 
 type Filter = "todos" | "rede-a" | "rede-b";
-type View = "painel" | "agenda" | "unidades" | "ncs" | "pendencias";
+type View = ModuleView;
 
 const MONTHS = MONTH_NAMES;
 
-const VIEW_LABEL: Record<View, string> = {
-  painel: "Painel",
-  agenda: "Agenda mensal",
-  unidades: "Unidades e rotas",
-  ncs: "Não conformidades",
-  pendencias: "Pendências",
-};
+const VIEW_LABEL: Record<View, string> = Object.fromEntries(
+  MODULE_SCREENS.map((screen) => [screen.view, screen.label]),
+) as Record<View, string>;
 
 function normalize(text: string): string {
   return text
@@ -93,6 +103,10 @@ const ICONS = {
   wrench: ["M14.7 6.3a4.2 4.2 0 0 0-5.6 5L3 17.4V21h3.6l6.1-6.1a4.2 4.2 0 0 0 5-5.6l-2.9 2.9-2.4-.6-.6-2.4 2.9-2.9Z"],
   file: ["M7 3h7l4 4v14H7z", "M14 3v4h4", "M10 13h5", "M10 17h5"],
   bell: ["M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z", "M10 20a2.2 2.2 0 0 0 4 0"],
+  gauge: ["M4 14a8 8 0 1 1 16 0", "m12 14 4.5-4.5", "M3 19h18"],
+  chart: ["M4 4v16h16", "M8 16v-5", "M12.5 16V8", "M17 16v-8"],
+  chevron: ["m6 9 6 6 6-6"],
+  shield: ["M12 3 5 5.8v5.4c0 4.6 3 7.7 7 9.3 4-1.6 7-4.7 7-9.3V5.8L12 3Z", "m9 11.5 2.2 2.2L15.5 9"],
 };
 
 /** Relógio da topbar no padrão JP: hora atual e data, BH-MG. */
@@ -140,6 +154,14 @@ export default function HomePage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<View>("painel");
+  // Modo embutido no JP Gestão (?embed=1 ou iframe): sem sidebar/
+  // topbar próprias, só o conteúdo do módulo. Ver lib/module.ts.
+  const [embedded, setEmbedded] = useState(false);
+  const [moduleGroupOpen, setModuleGroupOpen] = useState(true);
+  const [agendaRisk, setAgendaRisk] = useState<{
+    teamViolations: number;
+    lateItems: number;
+  } | null>(null);
   const [ncFocusUnitId, setNcFocusUnitId] = useState<number | null>(null);
   const [showUsers, setShowUsers] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -190,6 +212,12 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => {
+    setEmbedded(detectEmbedded());
+    const param = new URLSearchParams(window.location.search).get("view");
+    if (isModuleView(param)) setView(param);
+  }, []);
+
   const refresh = useCallback(
     async (message: string) => {
       await loadState();
@@ -197,6 +225,35 @@ export default function HomePage() {
     },
     [loadState, notify],
   );
+
+  // Riscos da agenda do mês para o Analítico de Riscos do painel:
+  // equipe mínima violada e itens atrasados (somente leitura).
+  useEffect(() => {
+    if (!state) return;
+    const now = new Date();
+    const monthParam = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    api<{
+      items: AgendaItem[];
+      availableCollaborators: number;
+      dayCapacities?: Record<string, number>;
+    }>(`/api/agenda?month=${monthParam}`)
+      .then((data) => {
+        const unitById = new Map(state.units.map((unit) => [unit.id, unit]));
+        const violations = data.items.filter((item) => {
+          const unit = unitById.get(item.unitId);
+          const techs =
+            data.dayCapacities?.[item.plannedDate] ??
+            data.availableCollaborators;
+          return unit !== undefined && minimumTechnicians(unit) > techs;
+        }).length;
+        setAgendaRisk({
+          teamViolations: violations,
+          lateItems: data.items.filter((item) => item.status === "atrasada")
+            .length,
+        });
+      })
+      .catch(() => setAgendaRisk(null));
+  }, [state]);
 
   async function handleAuthDone(user: User) {
     setStatus({ configured: true, needsSetup: false, user });
@@ -407,87 +464,249 @@ export default function HomePage() {
   function goTo(next: View) {
     setView(next);
     window.scrollTo({ top: 0 });
+    // Deep link do módulo: o host pode abrir direto numa tela com
+    // ?view=agenda (combinado com ?embed=1 no modo embutido).
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", next);
+      window.history.replaceState(null, "", url);
+    } catch {
+      /* URL não gravável: navegação interna segue normal. */
+    }
   }
 
-  const navItems: { view: View; label: string; icon: string[]; badge?: number }[] = [
-    { view: "painel", label: "Início", icon: ICONS.home },
-    { view: "agenda", label: "Agenda mensal", icon: ICONS.calendar },
-    { view: "unidades", label: "Unidades e rotas", icon: ICONS.route },
-    {
-      view: "ncs",
-      label: "Não conformidades",
-      icon: ICONS.file,
-      badge: restrictiveOpenNcs.length || undefined,
-    },
-    {
-      view: "pendencias",
-      label: "Pendências",
-      icon: ICONS.alert,
-      badge: openPendencyList.length + rtPending.length || undefined,
-    },
-  ];
+  const navBadges: Partial<Record<View, number>> = {
+    ncs: restrictiveOpenNcs.length || undefined,
+    pendencias: openPendencyList.length + rtPending.length || undefined,
+  };
+  const navIcons: Record<View, string[]> = {
+    painel: ICONS.home,
+    agenda: ICONS.calendar,
+    unidades: ICONS.route,
+    ncs: ICONS.file,
+    pendencias: ICONS.alert,
+  };
+  const navItems = MODULE_SCREENS.map((screen) => ({
+    view: screen.view,
+    label: screen.label,
+    icon: navIcons[screen.view],
+    badge: navBadges[screen.view],
+  }));
+
+  // KPIs do painel no padrão do Painel AGM do JP Gestão: rótulo
+  // colorido em caixa alta, número grande, legenda e barra de
+  // progresso com percentual REAL (sem meta inventada).
+  const rtSentCount = units.reduce(
+    (sum, unit) =>
+      sum + unit.visits.filter((v) => v.rtReportStatus === "enviado").length,
+    0,
+  );
+  const rtTotal = rtSentCount + rtPending.length;
+  const ncDoneCount = allNcs.filter(
+    (nc) => nc.status === "corrigida" || nc.status === "fechada",
+  ).length;
+  const pct = (part: number, total: number) =>
+    total > 0 ? Math.round((part / total) * 100) : 0;
 
   const indicators: {
     title: string;
-    icon: string[];
+    labelClass: string;
+    barClass: string;
     value: string;
     caption: string;
+    percent: number;
+    percentLabel: string;
     attention: boolean;
-    footer?: string;
     target: View;
   }[] = [
     {
-      title: "Manutenções do mês",
-      icon: ICONS.wrench,
+      title: `Manutenções de ${MONTHS[today.getMonth()]}`,
+      labelClass: "text-kpi-blue",
+      barClass: "bg-kpi-blue",
       value: `${visitedCount}/${units.length}`,
-      caption: `visitadas em ${MONTHS[today.getMonth()]}`,
+      caption: "visitadas no mês",
+      percent: progress,
+      percentLabel: `${progress}% concluído`,
       attention: dueCount > 0,
-      footer: `${progress}% do mês concluído`,
       target: "agenda",
     },
     {
       title: "Faltam visitar",
-      icon: ICONS.route,
+      labelClass: "text-kpi-amber",
+      barClass: "bg-[#e8a13a]",
       value: String(dueCount),
       caption: "vencidas ou vencem neste mês",
+      percent: pct(units.length - dueCount, units.length),
+      percentLabel:
+        overdueCount > 0
+          ? `▲ ${overdueCount} já vencida${overdueCount > 1 ? "s" : ""}`
+          : "nenhuma vencida",
       attention: dueCount > 0,
-      footer: overdueCount > 0 ? `▲ ${overdueCount} já vencida${overdueCount > 1 ? "s" : ""}` : undefined,
       target: "unidades",
     },
     {
       title: "Pendências abertas",
-      icon: ICONS.alert,
+      labelClass: "text-kpi-red",
+      barClass: "bg-alarm",
       value: String(openPendencyList.length),
       caption: `em ${pendencyUnitCount} unidade${pendencyUnitCount === 1 ? "" : "s"}`,
+      percent: pct(units.length - pendencyUnitCount, units.length),
+      percentLabel: `${pct(units.length - pendencyUnitCount, units.length)}% das unidades sem pendência`,
       attention: openPendencyList.length > 0,
       target: "pendencias",
     },
     {
       title: "Relatórios do RT",
-      icon: ICONS.file,
+      labelClass: "text-kpi-green",
+      barClass: "bg-ok",
       value: String(rtPending.length),
       caption: "pendentes de envio",
-      attention: rtPending.length > 0,
-      footer:
+      percent: pct(rtSentCount, rtTotal),
+      percentLabel:
         rtOverdueCount > 0
           ? `▲ ${rtOverdueCount} com prazo vencido`
           : rtUrgentCount > 0
             ? `⚠ ${rtUrgentCount} vencendo em até 7 dias`
-            : undefined,
+            : rtTotal > 0
+              ? `${pct(rtSentCount, rtTotal)}% enviados`
+              : "nenhum relatório no ciclo",
+      attention: rtPending.length > 0,
       target: "pendencias",
     },
     {
       title: "NCs restritivas abertas",
-      icon: ICONS.alert,
+      labelClass: "text-kpi-red",
+      barClass: "bg-alarm",
       value: String(restrictiveOpenNcs.length),
       caption: `de ${openNcs.length} NCs em aberto`,
-      attention: restrictiveOpenNcs.length > 0,
-      footer:
+      percent: pct(ncDoneCount, allNcs.length),
+      percentLabel:
         oldRestrictiveNcs.length > 0
           ? `▲ ${oldRestrictiveNcs.length} há mais de 30 dias`
-          : undefined,
+          : `${pct(ncDoneCount, allNcs.length)}% das NCs corrigidas/fechadas`,
+      attention: restrictiveOpenNcs.length > 0,
       target: "ncs",
     },
+  ];
+
+  // Performance da operação (padrão "Performance por Setor"): barras
+  // com percentual real por frente do módulo.
+  const redeAUnits = units.filter((unit) => unit.client === "rede-a");
+  const redeBUnits = units.filter((unit) => unit.client !== "rede-a");
+  const performance: { label: string; percent: number; barClass: string; detail: string }[] = [
+    {
+      label: "Manutenções do mês (todas)",
+      percent: progress,
+      barClass: "bg-alarm",
+      detail: `${visitedCount}/${units.length}`,
+    },
+    {
+      label: "Rede A",
+      percent: pct(
+        redeAUnits.filter((u) => visitedInMonth(u, year, month)).length,
+        redeAUnits.length,
+      ),
+      barClass: "bg-kpi-blue",
+      detail: `${redeAUnits.filter((u) => visitedInMonth(u, year, month)).length}/${redeAUnits.length}`,
+    },
+    {
+      label: "Rede B",
+      percent: pct(
+        redeBUnits.filter((u) => visitedInMonth(u, year, month)).length,
+        redeBUnits.length,
+      ),
+      barClass: "bg-kpi-green",
+      detail: `${redeBUnits.filter((u) => visitedInMonth(u, year, month)).length}/${redeBUnits.length}`,
+    },
+    {
+      label: "Relatórios do RT enviados",
+      percent: pct(rtSentCount, rtTotal),
+      barClass: "bg-ok",
+      detail: rtTotal > 0 ? `${rtSentCount}/${rtTotal}` : "sem relatórios",
+    },
+    {
+      label: "NCs corrigidas/fechadas",
+      percent: pct(ncDoneCount, allNcs.length),
+      barClass: "bg-[#e8a13a]",
+      detail: allNcs.length > 0 ? `${ncDoneCount}/${allNcs.length}` : "sem NCs",
+    },
+  ];
+
+  // Analítico de Riscos (padrão JP): alertas reais do módulo, por
+  // severidade, cada um levando à tela onde se resolve.
+  const openProposals = (state.proposals ?? []).filter(
+    (proposal) => proposal.status === "rascunho" || proposal.status === "enviada",
+  );
+  const risks: {
+    severity: "red" | "blue" | "amber";
+    icon: string[];
+    title: string;
+    description: string;
+    target: View;
+  }[] = [
+    ...(overdueCount > 0
+      ? [{
+          severity: "red" as const,
+          icon: ICONS.clock,
+          title: "Manutenções vencidas",
+          description: `${overdueCount} unidade${overdueCount > 1 ? "s" : ""} com manutenção vencida e ainda não visitada${overdueCount > 1 ? "s" : ""} neste mês.`,
+          target: "unidades" as View,
+        }]
+      : []),
+    ...(oldRestrictiveNcs.length > 0
+      ? [{
+          severity: "red" as const,
+          icon: ICONS.alert,
+          title: "NCs restritivas antigas",
+          description: `${oldRestrictiveNcs.length} NC${oldRestrictiveNcs.length > 1 ? "s" : ""} restritiva${oldRestrictiveNcs.length > 1 ? "s" : ""} aberta${oldRestrictiveNcs.length > 1 ? "s" : ""} há mais de 30 dias.`,
+          target: "ncs" as View,
+        }]
+      : []),
+    ...(agendaRisk && agendaRisk.teamViolations > 0
+      ? [{
+          severity: "red" as const,
+          icon: ICONS.users,
+          title: "Equipe mínima na agenda",
+          description: `${agendaRisk.teamViolations} visita${agendaRisk.teamViolations > 1 ? "s" : ""} de bombas + alarme em dia com menos de 2 técnicos — risco de revisita.`,
+          target: "agenda" as View,
+        }]
+      : []),
+    ...(rtUrgentCount > 0
+      ? [{
+          severity: "amber" as const,
+          icon: ICONS.file,
+          title: "Relatórios do RT no prazo limite",
+          description: `${rtUrgentCount} relatório${rtUrgentCount > 1 ? "s" : ""} vencendo em até 7 dias ou já vencido${rtUrgentCount > 1 ? "s" : ""}.`,
+          target: "pendencias" as View,
+        }]
+      : []),
+    ...(agendaRisk && agendaRisk.lateItems > 0
+      ? [{
+          severity: "amber" as const,
+          icon: ICONS.calendar,
+          title: "Agenda com itens atrasados",
+          description: `${agendaRisk.lateItems} item${agendaRisk.lateItems > 1 ? "s" : ""} planejado${agendaRisk.lateItems > 1 ? "s" : ""} para data passada sem visita registrada neste mês.`,
+          target: "agenda" as View,
+        }]
+      : []),
+    ...(openProposals.length > 0
+      ? [{
+          severity: "blue" as const,
+          icon: ICONS.file,
+          title: "Propostas corretivas em aberto",
+          description: `${openProposals.length} proposta${openProposals.length > 1 ? "s" : ""} em rascunho ou enviada${openProposals.length > 1 ? "s" : ""} aguardando andamento.`,
+          target: "ncs" as View,
+        }]
+      : []),
+    ...(openPendencyList.length > 0
+      ? [{
+          severity: "blue" as const,
+          icon: ICONS.alert,
+          title: "Pendências abertas",
+          description: `${openPendencyList.length} pendência${openPendencyList.length > 1 ? "s" : ""} em ${pendencyUnitCount} unidade${pendencyUnitCount === 1 ? "" : "s"} aguardando resolução.`,
+          target: "pendencias" as View,
+        }]
+      : []),
   ];
 
   const attentionRows = units
@@ -519,7 +738,11 @@ export default function HomePage() {
 
   return (
     <main className="shell min-h-dvh">
-      {/* Sidebar escura (desktop), padrão JP Gestão de Negócios */}
+      {/* Sidebar escura (desktop), padrão JP Gestão de Negócios:
+          marca do host, grupo expansível com o módulo Manutenções e
+          seus subitens, usuário no rodapé. No modo embutido some —
+          quem navega é o sistema principal. */}
+      {!embedded && (
       <aside className="app-chrome fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col bg-sidebar text-white lg:flex">
         <div className="flex items-center gap-3 px-4 pt-4 pb-5">
           <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-white">
@@ -527,38 +750,62 @@ export default function HomePage() {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-[0.98rem] leading-tight font-bold">
-              Jumper Elétrica
+              {MODULE.companyName}
             </span>
             <span className="block truncate text-[0.78rem] text-sidebar-muted">
-              Sistema de Manutenções
+              {MODULE.hostName}
             </span>
           </span>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3" aria-label="Navegação principal">
-          <p className="px-3 pt-1 pb-2 text-[0.7rem] font-bold tracking-[0.12em] text-sidebar-muted/70 uppercase">
-            Operação
-          </p>
           <ul className="m-0 grid list-none gap-1 p-0">
-            {navItems.map((item) => (
-              <li key={item.view}>
-                <button
-                  type="button"
-                  className={`nav-item ${view === item.view ? "active" : ""}`}
-                  aria-current={view === item.view ? "page" : undefined}
-                  onClick={() => goTo(item.view)}
+            <li>
+              <button
+                type="button"
+                className="nav-item"
+                aria-expanded={moduleGroupOpen}
+                onClick={() => setModuleGroupOpen((open) => !open)}
+              >
+                <Icon d={ICONS.gauge} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-white">
+                  {MODULE.hostGroup}
+                </span>
+                <span
+                  className={`flex-none transition-transform ${moduleGroupOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
                 >
-                  <Icon d={item.icon} />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[0.72rem] font-bold text-warn tabular-nums">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
+                  <Icon d={ICONS.chevron} size={16} />
+                </span>
+              </button>
+            </li>
           </ul>
+          {moduleGroupOpen && (
+            <>
+              <p className="px-3 pt-3 pb-1.5 pl-11 text-[0.7rem] font-bold tracking-[0.12em] text-sidebar-muted/70 uppercase">
+                {MODULE.moduleName}
+              </p>
+              <ul className="m-0 grid list-none gap-1 p-0">
+                {navItems.map((item) => (
+                  <li key={item.view}>
+                    <button
+                      type="button"
+                      className={`nav-subitem ${view === item.view ? "active" : ""}`}
+                      aria-current={view === item.view ? "page" : undefined}
+                      onClick={() => goTo(item.view)}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {item.badge !== undefined && (
+                        <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[0.72rem] font-bold text-warn tabular-nums">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           {user.isAdmin && (
             <>
@@ -610,9 +857,12 @@ export default function HomePage() {
           </button>
         </div>
       </aside>
+      )}
 
-      <div className="lg:pl-[248px]">
-        {/* Topbar clara: breadcrumb, busca Ctrl+K, relógio BH-MG */}
+      <div className={embedded ? "" : "lg:pl-[248px]"}>
+        {/* Topbar clara: breadcrumb, busca Ctrl+K, relógio BH-MG.
+            No modo embutido o host fornece a dele. */}
+        {!embedded && (
         <header className="app-chrome sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-2.5 sm:px-6">
             <span className="flex items-center gap-2 lg:hidden">
@@ -621,16 +871,18 @@ export default function HomePage() {
               </span>
               <span className="hidden min-[480px]:block">
                 <span className="block text-[0.9rem] leading-tight font-bold">Jumper Elétrica</span>
-                <span className="block text-[0.72rem] leading-tight text-muted">Manutenções</span>
+                <span className="block text-[0.72rem] leading-tight text-muted">{MODULE.moduleName}</span>
               </span>
             </span>
             <nav className="hidden items-center gap-1.5 text-[0.92rem] whitespace-nowrap md:flex" aria-label="Você está em">
+              <span className="font-medium text-muted">{MODULE.hostGroup}</span>
+              <span className="text-muted/60" aria-hidden="true">/</span>
               <button
                 type="button"
                 className="min-h-[44px] cursor-pointer border-0 bg-transparent px-1 font-medium text-muted hover:text-ink"
                 onClick={() => goTo("painel")}
               >
-                Início
+                {MODULE.moduleName}
               </button>
               <span className="text-muted/60" aria-hidden="true">/</span>
               <span className="font-semibold text-ink" aria-current="page">{VIEW_LABEL[view]}</span>
@@ -681,17 +933,36 @@ export default function HomePage() {
             </button>
           </div>
         </header>
+        )}
 
-        <div className="app-content mx-auto max-w-[1240px] px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
+        <div className={`app-content mx-auto max-w-[1240px] px-4 pt-6 sm:px-6 ${embedded ? "pb-12" : "pb-28 lg:pb-12"}`}>
+          {embedded && (
+            /* Navegação interna compacta do módulo embutido: o host
+               mostra o grupo, as telas do módulo ficam aqui. */
+            <nav className="tabs mb-6" aria-label={`Telas do módulo ${MODULE.moduleName}`}>
+              {navItems.map((item) => (
+                <button
+                  key={item.view}
+                  type="button"
+                  className={view === item.view ? "active" : ""}
+                  aria-current={view === item.view ? "page" : undefined}
+                  onClick={() => goTo(item.view)}
+                >
+                  {item.label}
+                  {item.badge !== undefined ? ` (${item.badge})` : ""}
+                </button>
+              ))}
+            </nav>
+          )}
           {view === "painel" && (
             <>
               <div className="mb-6 flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <h1 className="m-0 text-[clamp(1.55rem,4.5vw,1.9rem)] leading-tight font-bold tracking-tight text-ink">
-                    {greetingFor(today)}, {firstName}.
+                    {MODULE.homeLabel} — KPIs de Gestão
                   </h1>
                   <p className="m-0 mt-1 text-[0.95rem] text-muted">
-                    {dateLineCap}.{" "}
+                    {greetingFor(today)}, {firstName}. {dateLineCap}.{" "}
                     {attentionCount > 0
                       ? `${attentionCount} ${attentionCount === 1 ? "unidade" : "unidades"} em atenção.`
                       : "Tudo em dia por aqui."}
@@ -700,6 +971,15 @@ export default function HomePage() {
                 <button className="btn" type="button" onClick={() => setAdding(true)}>
                   <Icon d={ICONS.plus} size={17} /> Nova unidade
                 </button>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  onClick={handlePrintBoard}
+                  disabled={preparingPrint}
+                >
+                  <Icon d={ICONS.download} size={17} />
+                  {preparingPrint ? "Preparando mapa…" : "Exportar mapa/quadro (PDF)"}
+                </button>
               </div>
 
               <section
@@ -707,29 +987,19 @@ export default function HomePage() {
                 aria-label="Indicadores do mês"
               >
                 {indicators.map((card) => (
-                  <article
+                  <button
                     key={card.title}
-                    className="flex cursor-pointer flex-col rounded-card border border-line bg-surface shadow-card transition-colors hover:border-[#c9d3dc]"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${card.title}: ${card.value}. Abrir ${VIEW_LABEL[card.target]}`}
+                    type="button"
+                    className="kpi-card"
+                    aria-label={`${card.title}: ${card.value}, ${card.caption}. ${card.percentLabel}. Abrir ${VIEW_LABEL[card.target]}`}
                     onClick={() => goTo(card.target)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        goTo(card.target);
-                      }
-                    }}
                   >
-                    <div className="flex items-center gap-2 px-5 pt-4">
-                      <span className="text-muted">
-                        <Icon d={card.icon} size={18} />
-                      </span>
-                      <h2 className="m-0 min-w-0 flex-1 truncate text-[0.94rem] font-semibold text-ink">
+                    <span className="flex items-start gap-2">
+                      <span className={`kpi-label min-w-0 flex-1 ${card.labelClass}`}>
                         {card.title}
-                      </h2>
+                      </span>
                       <span
-                        className={`inline-flex flex-none items-center gap-1.5 text-[0.8rem] font-semibold ${
+                        className={`inline-flex flex-none items-center gap-1.5 text-[0.78rem] font-semibold ${
                           card.attention ? "text-warn" : "text-ok"
                         }`}
                       >
@@ -739,116 +1009,176 @@ export default function HomePage() {
                         />
                         {card.attention ? "Atenção" : "Normal"}
                       </span>
-                    </div>
-                    <div className="px-5 pt-2 pb-4">
-                      <div className="text-[2rem] leading-none font-bold tabular-nums text-ink">
-                        {card.value}
-                      </div>
-                      <div className="mt-1.5 text-[0.88rem] text-muted">{card.caption}</div>
-                    </div>
-                    {card.footer && (
-                      <div className="mt-auto flex items-center gap-2 border-t border-line px-5 py-2.5 text-[0.86rem] font-medium text-ink">
-                        <span className="h-2 w-2 flex-none rounded-full bg-[#e8a13a]" aria-hidden="true" />
-                        {card.footer}
-                      </div>
-                    )}
-                  </article>
+                    </span>
+                    <span className="mt-3 block text-[2rem] leading-none font-bold tabular-nums text-ink">
+                      {card.value}
+                    </span>
+                    <span className="mt-1.5 block text-[0.88rem] text-muted">
+                      {card.caption}
+                    </span>
+                    <span
+                      className="progress-track mt-4 block"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={card.percent}
+                      aria-label={card.percentLabel}
+                    >
+                      <span
+                        className={`progress-fill block ${card.barClass}`}
+                        style={{ width: `${card.percent}%` }}
+                      />
+                    </span>
+                    <span className="mt-2 block text-[0.84rem] font-medium text-muted">
+                      {card.percentLabel}
+                    </span>
+                  </button>
                 ))}
               </section>
 
-              <div className="grid items-start gap-4 min-[1100px]:grid-cols-3">
-                <section className="card mb-0 min-[1100px]:col-span-2" aria-label="Unidades em atenção">
-                  <div className="mb-1 flex items-center gap-3">
-                    <h2 className="m-0 min-w-0 flex-1 text-[1.05rem] font-bold text-ink">
-                      Em atenção{" "}
-                      <span className="text-[0.88rem] font-medium text-muted">
-                        {attentionCount} {attentionCount === 1 ? "unidade" : "unidades"}
-                      </span>
-                    </h2>
-                    <button
-                      type="button"
-                      className="min-h-[44px] flex-none cursor-pointer border-0 bg-transparent px-1 text-[0.92rem] font-semibold text-alarm hover:underline"
-                      onClick={() => goTo("pendencias")}
-                    >
-                      Abrir todas ↗
-                    </button>
+              <div className="mb-5 grid items-start gap-4 min-[1100px]:grid-cols-2">
+                <section className="card mb-0" aria-label="Performance da operação">
+                  <h2 className="m-0 mb-4 flex items-center gap-2 text-[1.05rem] font-bold text-ink">
+                    <span className="text-alarm">
+                      <Icon d={ICONS.chart} size={20} />
+                    </span>
+                    Performance da Operação
+                  </h2>
+                  <div className="grid gap-4">
+                    {performance.map((row) => (
+                      <div key={row.label}>
+                        <div className="mb-1.5 flex items-baseline gap-3">
+                          <span className="min-w-0 flex-1 text-[0.94rem] font-medium text-ink [overflow-wrap:anywhere]">
+                            {row.label}
+                            <span className="ml-2 text-[0.84rem] text-muted">{row.detail}</span>
+                          </span>
+                          <span
+                            className={`flex-none text-[0.92rem] font-bold tabular-nums ${
+                              row.percent >= 80
+                                ? "text-ok"
+                                : row.percent >= 40
+                                  ? "text-ink"
+                                  : "text-warn"
+                            }`}
+                          >
+                            {row.percent >= 80 ? "EFICIENTE · " : ""}
+                            {row.percent}%
+                          </span>
+                        </div>
+                        <div
+                          className="progress-track"
+                          role="progressbar"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={row.percent}
+                          aria-label={`${row.label}: ${row.percent}%`}
+                        >
+                          <div
+                            className={`progress-fill ${row.barClass}`}
+                            style={{ width: `${row.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  {attentionRows.length === 0 ? (
-                    <p className="m-0 flex items-center gap-2 border-t border-line pt-4 pb-1 text-[0.95rem] text-muted">
+                  <p className="m-0 mt-4 border-t border-line pt-3 text-[0.88rem] leading-relaxed text-muted">
+                    Percentuais reais do módulo, sem meta inventada. A execução
+                    é registrada no Produttivo; aqui é planejamento e controle.
+                  </p>
+                </section>
+
+                <section className="card mb-0" aria-label="Analítico de riscos">
+                  <h2 className="m-0 mb-4 flex items-center gap-2 text-[1.05rem] font-bold text-alarm">
+                    <Icon d={ICONS.alert} size={20} />
+                    Analítico de Riscos
+                  </h2>
+                  {risks.length === 0 ? (
+                    <p className="m-0 flex items-center gap-2 text-[0.95rem] text-muted">
                       <span className="text-ok">
                         <Icon d={ICONS.check} size={18} />
                       </span>
-                      Nenhuma manutenção em atenção. Tudo em dia.
+                      Nenhum risco detectado: sem vencidas, prazos de RT em
+                      dia, NCs restritivas sob controle e agenda viável.
                     </p>
                   ) : (
-                    <ul className="m-0 list-none p-0">
-                      {attentionRows.map(({ unit, reasons }) => (
-                        <li
-                          key={unit.id}
-                          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-3"
+                    <div className="grid gap-3">
+                      {risks.map((risk) => (
+                        <button
+                          key={risk.title}
+                          type="button"
+                          className={`risk-alert risk-${risk.severity}`}
+                          onClick={() => goTo(risk.target)}
+                          aria-label={`${risk.title}. ${risk.description} Abrir ${VIEW_LABEL[risk.target]}`}
                         >
-                          <span className="text-warn" aria-hidden="true">
-                            <Icon d={ICONS.alert} size={18} />
+                          <span className="mt-0.5 flex-none">
+                            <Icon d={risk.icon} size={20} />
                           </span>
-                          <span className="min-w-0 flex-[1_1_220px]">
-                            <span className="block truncate font-semibold text-ink">{unit.name}</span>
-                            <span className="block text-[0.86rem] text-muted [overflow-wrap:anywhere]">
-                              {unit.routeGroup} · {reasons.join(" · ")}
+                          <span className="min-w-0">
+                            <span className="block font-bold [overflow-wrap:anywhere]">
+                              {risk.title}
+                            </span>
+                            <span className="mt-0.5 block text-[0.9rem] leading-relaxed [overflow-wrap:anywhere]">
+                              {risk.description}
                             </span>
                           </span>
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => setSelectedId(unit.id)}
-                          >
-                            Abrir
-                          </button>
-                        </li>
+                        </button>
                       ))}
-                    </ul>
+                    </div>
                   )}
                 </section>
-
-                <section className="card mb-0" aria-label="Resumo do mês">
-                  <h2 className="m-0 mb-3 text-[1.05rem] font-bold text-ink">
-                    {MONTHS[today.getMonth()].charAt(0).toUpperCase() + MONTHS[today.getMonth()].slice(1)} de {year}
-                  </h2>
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-segmented-bg"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={units.length}
-                    aria-valuenow={visitedCount}
-                    aria-label="Progresso do mês"
-                  >
-                    <div
-                      className="h-full rounded-full bg-alarm transition-[width] duration-300"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  <p className="m-0 mt-2 text-[0.9rem] text-muted">
-                    {visitedCount} de {units.length} manutenções visitadas ({progress}%).
-                  </p>
-                  <p className="m-0 mt-3 border-t border-line pt-3 text-[0.9rem] leading-relaxed text-muted">
-                    Gestão de manutenções · Rede A e Rede B · sede na Rua Exemplo,
-                    100. A execução é registrada no Produttivo; aqui é
-                    planejamento e controle.
-                  </p>
-                  <div className="mt-4 grid gap-2">
-                    <button type="button" className="btn btn-primary w-full" onClick={() => goTo("agenda")}>
-                      <Icon d={ICONS.calendar} size={17} /> Agenda mensal
-                    </button>
-                    <button
-                      type="button"
-                      className="btn w-full"
-                      onClick={handlePrintBoard}
-                      disabled={preparingPrint}
-                    >
-                      {preparingPrint ? "Preparando mapa…" : "Imprimir mapa/quadro"}
-                    </button>
-                  </div>
-                </section>
               </div>
+
+              <section className="card mb-0" aria-label="Unidades em atenção">
+                <div className="mb-1 flex items-center gap-3">
+                  <h2 className="m-0 min-w-0 flex-1 text-[1.05rem] font-bold text-ink">
+                    Em atenção{" "}
+                    <span className="text-[0.88rem] font-medium text-muted">
+                      {attentionCount} {attentionCount === 1 ? "unidade" : "unidades"}
+                    </span>
+                  </h2>
+                  <button
+                    type="button"
+                    className="min-h-[44px] flex-none cursor-pointer border-0 bg-transparent px-1 text-[0.92rem] font-semibold text-alarm hover:underline"
+                    onClick={() => goTo("pendencias")}
+                  >
+                    Abrir todas ↗
+                  </button>
+                </div>
+                {attentionRows.length === 0 ? (
+                  <p className="m-0 flex items-center gap-2 border-t border-line pt-4 pb-1 text-[0.95rem] text-muted">
+                    <span className="text-ok">
+                      <Icon d={ICONS.check} size={18} />
+                    </span>
+                    Nenhuma manutenção em atenção. Tudo em dia.
+                  </p>
+                ) : (
+                  <ul className="m-0 list-none p-0">
+                    {attentionRows.map(({ unit, reasons }) => (
+                      <li
+                        key={unit.id}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-3"
+                      >
+                        <span className="text-warn" aria-hidden="true">
+                          <Icon d={ICONS.alert} size={18} />
+                        </span>
+                        <span className="min-w-0 flex-[1_1_220px]">
+                          <span className="block truncate font-semibold text-ink">{unit.name}</span>
+                          <span className="block text-[0.86rem] text-muted [overflow-wrap:anywhere]">
+                            {unit.routeGroup} · {reasons.join(" · ")}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          onClick={() => setSelectedId(unit.id)}
+                        >
+                          Abrir
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </>
           )}
 
@@ -912,7 +1242,7 @@ export default function HomePage() {
                     [
                       ["todos", "Todos"],
                       ["rede-a", "Rede A"],
-                      ["rede-b", "Rede B"],
+                      ["jumper", "Outros clientes"],
                     ] as [Filter, string][]
                   ).map(([value, label]) => (
                     <button
@@ -1300,7 +1630,9 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Barra inferior (celular/tablet): navegação com uma mão */}
+        {/* Barra inferior (celular/tablet): navegação com uma mão.
+            No modo embutido, quem navega é o host. */}
+        {!embedded && (
         <nav
           className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
@@ -1341,6 +1673,7 @@ export default function HomePage() {
             ))}
           </ul>
         </nav>
+        )}
       </div>
 
       {selected && (

@@ -59,6 +59,14 @@ Postgres — ver `docs/ARQUITETURA.md`.
   cor de ação. No celular, barra de navegação inferior. Tema em
   `app/globals.css` apontando para as variáveis de identidade;
   folhas de impressão em CSS comum dedicado, sem o chrome do app.
+  Desde 2026-12-30 (print do Painel AGM) o sistema se apresenta como
+  **módulo Manutenções do JP Gestão** (grupo Gestão & Qualidade,
+  breadcrumb do host, KPIs/performance/analítico de riscos com dados
+  reais) e tem **modo embutido** (`?embed=1` ou iframe: sem
+  sidebar/topbar próprias, só o conteúdo com abas internas; deep
+  link `?view=`). Identidade em `lib/module.ts`, tokens de tema em
+  `app/globals.css`; guia e decisões em aberto em
+  `docs/INTEGRACAO-JP.md`.
 - Esta cópia é pública: **nunca** colocar dados reais de clientes nela.
 
 ## Funcionalidades

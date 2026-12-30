@@ -5,6 +5,29 @@ relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
 ## 2026-12-30
 
+- **Interface no padrão do Painel AGM + adaptação a subsistema do
+  JP Gestão** (print enviado por Misael em 2026-12-30; o sistema de
+  manutenções provavelmente será agregado ao sistema principal):
+  sidebar com grupo expansível **Gestão & Qualidade → Manutenções**
+  e subitens, breadcrumb `Gestão & Qualidade / Manutenções / <tela>`,
+  painel "Painel de Manutenções — KPIs de Gestão" com cartões KPI
+  (rótulo colorido em caixa alta, número, legenda e barra de
+  progresso com percentual real, sem meta inventada), painel
+  **Performance da Operação** (mês, por cliente, RT enviados, NCs
+  corrigidas) e **Analítico de Riscos** com alertas reais
+  (vencidas, NC restritiva antiga, equipe mínima na agenda, RT no
+  prazo limite, itens atrasados, propostas/pendências em aberto),
+  botão vermelho de exportar mapa/quadro (PDF). **Modo embutido**
+  preparado: `?embed=1` ou iframe oculta sidebar/topbar/barra
+  inferior próprias e mantém só o conteúdo do módulo com abas
+  internas; `?view=` faz deep link por tela; identidade do módulo
+  em `lib/module.ts` e tokens de tema centralizados em
+  `app/globals.css`. Guia de agregação e decisões em aberto para a
+  empresa (forma de integração, SSO, banco, rota, identidade
+  oficial, permissões, notificações) em `docs/INTEGRACAO-JP.md`.
+  Standalone e autenticação inalterados; nenhum elemento decorativo
+  sem função (cotação/tema do print não entraram).
+
 - **Tempos médios de atendimento** (informados em 2026-12-30):
   bombas+alarme **2h**, só alarme **1h**, só bombas **40 min** e
   casos exclusivos **4h** cada (tempo cadastrado por backfill único

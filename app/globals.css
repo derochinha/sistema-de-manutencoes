@@ -1,10 +1,15 @@
 @import "tailwindcss";
 
-/* Padrão visual do sistema interno da Jumper (JP Gestão de Negócios),
-   referência enviada por Misael em 2026-12-29: sidebar quase preta,
-   fundo cinza-azulado claro, cartões brancos de borda fina, vermelho
-   Jumper como cor de ação e verde/âmbar só para status. As cores
-   vivem nestas variáveis; o tema do Tailwind aponta para elas. */
+/* TOKENS DE TEMA do módulo Manutenções — padrão visual do sistema
+   principal da Jumper (JP Gestão de Negócios), referências enviadas
+   por Misael em 2026-12-29 e 2026-12-30 (print do Painel AGM):
+   sidebar quase preta, fundo cinza-azulado claro, cartões brancos
+   de borda fina, vermelho Jumper como cor de ação, rótulos de KPI
+   coloridos (azul/verde/âmbar/vermelho) e alertas de risco em
+   vermelho/azul/âmbar. TODAS as cores vivem nestas variáveis e o
+   tema do Tailwind aponta para elas: para casar com o host na
+   integração, basta o JP Gestão sobrescrever estes tokens (ver
+   docs/INTEGRACAO-JP.md) — nenhum componente tem cor própria. */
 :root {
   --bg: #eef1f4;
   --surface: #ffffff;
@@ -28,7 +33,18 @@
   --whatsapp-dark: #178a44;
   --segmented-bg: #e6ebef;
   --neutral-bg: #edf1f4;
-  --info-bg: #eef3f7;
+  --info: #1d6fb8;
+  --info-bg: #e8f1f9;
+  --kpi-blue: #1d6fb8;
+  --kpi-green: #0a7a42;
+  --kpi-amber: #9a6700;
+  --kpi-red: #c8102e;
+  --risk-red-bg: #fdf0ef;
+  --risk-red-line: #f3c6c2;
+  --risk-blue-bg: #eef5fb;
+  --risk-blue-line: #c4dcef;
+  --risk-amber-bg: #fdf6e3;
+  --risk-amber-line: #ecd9a8;
   --unit-bg: #fbfcfd;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(16, 24, 32, 0.05);
@@ -57,7 +73,12 @@
   --color-whatsapp-dark: var(--whatsapp-dark);
   --color-segmented-bg: var(--segmented-bg);
   --color-neutral-bg: var(--neutral-bg);
+  --color-info: var(--info);
   --color-info-bg: var(--info-bg);
+  --color-kpi-blue: var(--kpi-blue);
+  --color-kpi-green: var(--kpi-green);
+  --color-kpi-amber: var(--kpi-amber);
+  --color-kpi-red: var(--kpi-red);
   --color-unit-bg: var(--unit-bg);
   --radius-card: var(--radius);
   --shadow-card: var(--shadow);
@@ -221,6 +242,58 @@
 
   .nav-item.active svg {
     @apply text-alarm;
+  }
+
+  /* Subitem do módulo na sidebar (padrão JP: recuado, sem ícone,
+     ativo com fundo claro sobre o escuro). */
+  .nav-subitem {
+    @apply relative flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-3 pl-11 text-left text-[0.92rem] font-medium text-sidebar-muted no-underline transition-colors hover:bg-white/5 hover:text-white;
+  }
+
+  .nav-subitem.active {
+    @apply bg-white/10 font-semibold text-white;
+  }
+
+  /* Cartão KPI do painel (padrão Painel AGM): rótulo colorido em
+     caixa alta, número grande, legenda e barra de progresso fina. */
+  .kpi-card {
+    @apply flex cursor-pointer flex-col rounded-card border border-line bg-surface px-5 py-4 text-left shadow-card transition-colors hover:border-[#c9d3dc];
+  }
+
+  .kpi-label {
+    @apply m-0 text-[0.78rem] font-bold tracking-[0.08em] uppercase;
+  }
+
+  .progress-track {
+    @apply h-2 overflow-hidden rounded-full bg-segmented-bg;
+  }
+
+  .progress-fill {
+    @apply h-full rounded-full transition-[width] duration-300;
+  }
+
+  /* Alerta do Analítico de Riscos (padrão JP): fundo e borda suaves
+     na cor da severidade, ícone + título + descrição. */
+  .risk-alert {
+    @apply flex w-full cursor-pointer items-start gap-3 rounded-[10px] border px-4 py-3.5 text-left transition-colors;
+  }
+
+  .risk-red {
+    background: var(--risk-red-bg);
+    border-color: var(--risk-red-line);
+    color: var(--danger);
+  }
+
+  .risk-blue {
+    background: var(--risk-blue-bg);
+    border-color: var(--risk-blue-line);
+    color: var(--info);
+  }
+
+  .risk-amber {
+    background: var(--risk-amber-bg);
+    border-color: var(--risk-amber-line);
+    color: var(--warn);
   }
 }
 
