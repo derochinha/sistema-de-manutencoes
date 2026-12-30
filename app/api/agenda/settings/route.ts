@@ -18,6 +18,35 @@ export async function PATCH(request: NextRequest) {
       string,
       unknown
     >;
+    // Técnicos de um dia específico (editável dia a dia):
+    // { date: "AAAA-MM-DD", technicians: n } grava; technicians
+    // null remove o registro e o dia volta ao padrão do mês.
+    if (typeof body.date === "string") {
+      const date = body.date;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return jsonError("Data inválida.", 400);
+      }
+      if (body.technicians === null) {
+        await query(
+          "DELETE FROM agenda_day_capacity WHERE planned_date = $1::date",
+          [date],
+        );
+        return NextResponse.json({ ok: true, date, technicians: null });
+      }
+      const technicians = Number(body.technicians);
+      if (!Number.isInteger(technicians) || technicians < 0 || technicians > 20) {
+        return jsonError("Informe de 0 a 20 técnicos no dia.", 400);
+      }
+      await query(
+        `INSERT INTO agenda_day_capacity (planned_date, technicians)
+         VALUES ($1::date, $2)
+         ON CONFLICT (planned_date) DO UPDATE
+           SET technicians = EXCLUDED.technicians, updated_at = now()`,
+        [date, technicians],
+      );
+      return NextResponse.json({ ok: true, date, technicians });
+    }
+
     const count = Number(body.availableCollaborators);
     if (!Number.isInteger(count) || count < 1 || count > 20) {
       return jsonError("Informe de 1 a 20 colaboradores disponíveis.", 400);

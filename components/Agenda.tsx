@@ -6,13 +6,19 @@ import { PrintPlan } from "./PrintPlan";
 import { triggerPrint } from "./print";
 import { formatDate, MONTH_NAMES } from "@/lib/routes";
 import {
-  daySchedules,
+  dayTeamSchedules,
   formatClock,
   scheduleLabel,
   WORK_HOURS,
   type PeriodSchedule,
+  type TeamTask,
 } from "@/lib/schedule";
-import { workdaysOfFirstTwoWeeks } from "@/lib/agenda";
+import {
+  estimatedServiceMinutes,
+  groupTasks,
+  minimumTechnicians,
+  workdaysOfFirstTwoWeeks,
+} from "@/lib/agenda";
 import { buildCalendarEvents, googleCalendarUrl } from "@/lib/calendar";
 import type { AgendaItem, AgendaPeriod, Unit } from "@/lib/types";
 
@@ -62,10 +68,7 @@ const STATUS_WORD: Record<AgendaItem["status"], string> = {
 /** Nome curto para a prévia no calendário: remove prefixos comuns,
  * mantém números. */
 function shortUnitName(name: string): string {
-  const cleaned = name
-    .replace(/^Unidade\s+/i, "")
-    .replace(/\s*\([^)]*\)\s*$/, "")
-    .trim();
+  const cleaned = name.replace(/^Unidade\s+/i, "").trim();
   return cleaned || name;
 }
 
@@ -120,6 +123,9 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
   const [[year, month], setYearMonth] = useState(initial);
   const [items, setItems] = useState<AgendaItem[] | null>(null);
   const [available, setAvailable] = useState(2);
+  // Técnicos disponíveis por dia (editável dia a dia; sem registro
+  // no dia, vale o padrão do mês em `available`).
+  const [dayTechs, setDayTechs] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -142,9 +148,11 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       const data = await api<{
         items: AgendaItem[];
         availableCollaborators: number;
+        dayCapacities?: Record<string, number>;
       }>(`/api/agenda?month=${monthKey(year, month)}`);
       setItems(data.items);
       setAvailable(data.availableCollaborators);
+      setDayTechs(data.dayCapacities ?? {});
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Algo deu errado.");
@@ -181,18 +189,17 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     const unitById = new Map(units.map((u) => [u.id, u]));
     const perDay = new Map<string, { units: number; minutes: number }>();
     const perPeriod = new Map<string, { routes: number; minutes: number }>();
+    const tasksPerPeriod = new Map<string, TeamTask[]>();
+    const groupUnits = new Map<string, typeof units>();
     const seenGroupSlot = new Set<string>();
     let totalMinutes = 0;
     for (const item of list) {
       const unit = unitById.get(item.unitId);
-      const type = (unit?.serviceType ?? "").toLowerCase();
-      const service =
-        unit?.serviceMinutes ??
-        (unit?.heavy
-          ? 120
-          : type.includes("alarme") && type.includes("bomba")
-            ? 60
-            : 40);
+      const service = estimatedServiceMinutes({
+        serviceMinutes: unit?.serviceMinutes ?? null,
+        serviceType: unit?.serviceType ?? null,
+        heavy: unit?.heavy,
+      });
       const day = perDay.get(item.plannedDate) ?? { units: 0, minutes: 0 };
       day.units += 1;
       day.minutes += service;
@@ -218,6 +225,18 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       }
       perDay.set(item.plannedDate, day);
       perPeriod.set(periodKey, period);
+      if (unit) {
+        const list = groupUnits.get(groupKey) ?? [];
+        list.push(unit);
+        groupUnits.set(groupKey, list);
+      }
+    }
+    for (const [groupKey, list] of groupUnits) {
+      const periodKey = groupKey.split(":").slice(0, 2).join(":");
+      tasksPerPeriod.set(periodKey, [
+        ...(tasksPerPeriod.get(periodKey) ?? []),
+        ...groupTasks(list),
+      ]);
     }
     // Horário comercial estimado por período (lib/schedule.ts):
     // manhã a partir das 08:00, tarde a partir das 13:00 ou do fim
@@ -227,10 +246,10 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
     const schedules = new Map<string, PeriodSchedule>();
     const overflowPeriods: { date: string; schedule: PeriodSchedule }[] = [];
     for (const day of perDay.keys()) {
-      const daySch = daySchedules(
-        perPeriod.get(`${day}:manha`)?.minutes ?? 0,
-        perPeriod.get(`${day}:tarde`)?.minutes ?? 0,
-        available,
+      const daySch = dayTeamSchedules(
+        tasksPerPeriod.get(`${day}:manha`) ?? [],
+        tasksPerPeriod.get(`${day}:tarde`) ?? [],
+        dayTechs[day] ?? available,
       );
       for (const schedule of [daySch.manha, daySch.tarde]) {
         if (!schedule) continue;
@@ -238,9 +257,19 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         if (schedule.overflows) overflowPeriods.push({ date: day, schedule });
       }
     }
-    const overloadedPeriods = [...perPeriod.values()].filter(
-      (period) => period.routes > available,
+    const overloadedPeriods = [...perPeriod.entries()].filter(
+      ([key, period]) =>
+        period.routes > Math.max(1, dayTechs[key.slice(0, 10)] ?? available),
     ).length;
+    // Violações de equipe mínima (ex.: bombas+alarme em dia com 1
+    // técnico) — alerta claro, sem bloquear a edição manual.
+    const teamViolations = list.filter((item) => {
+      const unit = unitById.get(item.unitId);
+      return (
+        unit !== undefined &&
+        minimumTechnicians(unit) > (dayTechs[item.plannedDate] ?? available)
+      );
+    });
     return {
       routeDays: perDay.size,
       totalMinutes,
@@ -248,20 +277,21 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       overloadedPeriods,
       schedules,
       overflowPeriods,
+      teamViolations,
     };
-  }, [items, units, available]);
+  }, [items, units, available, dayTechs]);
 
   // Links "Adicionar ao Google Agenda" por rota/período do dia.
   const googleLinks = useMemo(() => {
     const map = new Map<string, string>();
-    for (const event of buildCalendarEvents(items ?? [], units, available)) {
+    for (const event of buildCalendarEvents(items ?? [], units, available, dayTechs)) {
       map.set(
         `${event.date}:${event.period}:${event.routeGroup}`,
         googleCalendarUrl(event),
       );
     }
     return map;
-  }, [items, units, available]);
+  }, [items, units, available, dayTechs]);
 
   const outsideWindow = useMemo(() => {
     const window = new Set(workdaysOfFirstTwoWeeks(year, month));
@@ -328,6 +358,24 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
       });
       notify(
         `${count} colaborador${count > 1 ? "es" : ""} disponíveis. Gere o planejamento para adaptar o mês.`,
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Algo deu errado.");
+      void load();
+    }
+  }
+
+  async function changeDayTechs(date: string, technicians: number) {
+    // Recalcula a viabilidade do dia na hora (estado local) e
+    // persiste; regenerar o planejamento adapta os itens automáticos.
+    setDayTechs((prev) => ({ ...prev, [date]: technicians }));
+    try {
+      await api("/api/agenda/settings", {
+        method: "PATCH",
+        body: { date, technicians },
+      });
+      notify(
+        `${formatDate(date)}: ${technicians} técnico${technicians === 1 ? "" : "s"} disponíveis. A viabilidade do dia já foi recalculada; gere o planejamento para adaptar os itens automáticos.`,
       );
     } catch (err) {
       notify(err instanceof Error ? err.message : "Algo deu errado.");
@@ -476,7 +524,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
         </div>
         <div className="border-t border-line pt-4 mb-2 grid gap-3">
           <label className="field mb-0 min-w-0">
-            <span>Colaboradores disponíveis (capacidade)</span>
+            <span>Técnicos disponíveis — padrão do mês (cada dia pode ter o seu, abaixo)</span>
             <span className="inline-flex flex-wrap items-center gap-3 max-w-full">
               <button
                 className="btn btn-small min-w-[48px] min-h-[48px]"
@@ -505,15 +553,15 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
             mês
             {outsideWindow > 0 &&
               ` · ${outsideWindow} fora da janela das duas primeiras semanas`}
-            . Ao mudar o nº de colaboradores, gere o planejamento de novo.
+            . Dia sem ajuste próprio usa este padrão. Ao mudar, gere o planejamento de novo para adaptar os itens automáticos.
           </p>
           <details className="text-muted text-[0.88rem]">
             <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2">
               Carga por dia e horário comercial
             </summary>
             <p className="m-0 mt-1 leading-relaxed [overflow-wrap:anywhere]">
-              Capacidade: {available} colaborador{available > 1 ? "es" : ""}{" "}
-              (parâmetro, sem nomes)
+              Padrão do mês: {available} técnico{available > 1 ? "s" : ""}{" "}
+              (parâmetro, sem nomes; dias editados têm número próprio)
               {capacity.perDay.length > 0 &&
                 " · " +
                   capacity.perDay
@@ -540,9 +588,23 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               colaboradores ou mova itens manualmente se ficar pesado.
             </p>
           )}
+          {capacity.teamViolations.length > 0 && (
+            <p className="alert alert-error" role="alert">
+              ⚠ Equipe mínima:{" "}
+              {capacity.teamViolations
+                .map(
+                  (item) =>
+                    `${item.unitName} (${formatDate(item.plannedDate)}) exige 2 técnicos, mas o dia tem ${dayTechs[item.plannedDate] ?? available}`,
+                )
+                .join("; ")}
+              . Casa de Bombas + Central de Alarme exige no mínimo 2
+              técnicos — aumente os técnicos do dia ou mova a unidade.
+              A edição manual continua livre.
+            </p>
+          )}
           {capacity.overflowPeriods.length > 0 && (
             <p className="alert alert-error" role="alert">
-              ⚠ Fora do horário comercial:{" "}
+              ⚠ Risco de revisita — fora do horário comercial:{" "}
               {capacity.overflowPeriods
                 .map(
                   ({ date, schedule }) =>
@@ -550,24 +612,81 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 )
                 .join(" · ")}
               , depois das {formatClock(WORK_HOURS.workdayEnd)} (fim do
-              expediente). O planejamento automático nunca agenda assim —
-              isto vem de item manual ou de carga acima da estimativa.
-              Mova itens de dia/período ou aumente o nº de colaboradores;
-              a edição manual continua livre para exceções combinadas.
+              expediente): do jeito que está, alguma unidade não termina
+              no dia e geraria revisita. O planejamento automático nunca
+              agenda assim — isto vem de item manual ou de técnicos a
+              menos no dia. Mova itens de dia/período ou aumente os
+              técnicos do dia; a edição manual continua livre para
+              exceções combinadas.
             </p>
           )}
         </div>
         <details className="mt-1 mb-4 text-muted text-[0.9rem]">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2 [overflow-wrap:anywhere]">Técnicos por dia (primeira e segunda semana)</summary>
+          <p className="m-0 mt-1 leading-relaxed">
+            Ajuste os técnicos de cada dia (falta, férias, atestado). A
+            viabilidade recalcula na hora; depois gere o planejamento
+            para adaptar os itens automáticos. Dia com 1 técnico só
+            recebe unidade de 1 técnico (bombas apenas ou alarme
+            apenas); bombas+alarme exige 2.
+          </p>
+          <div className="grid gap-2 mt-2 min-[640px]:grid-cols-2">
+            {workdaysOfFirstTwoWeeks(year, month).map((day) => (
+              <div
+                key={day}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-line rounded-xl px-3 py-2"
+              >
+                <span className="min-w-0 flex-1 font-semibold text-ink">
+                  {formatDate(day)} · {weekdayLabel(day)}
+                  {dayTechs[day] === undefined && (
+                    <span className="block text-muted text-[0.82rem] font-normal">
+                      padrão do mês
+                    </span>
+                  )}
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <button
+                    className="btn btn-small min-w-[44px] min-h-[44px]"
+                    type="button"
+                    aria-label={`Diminuir técnicos de ${formatDate(day)}`}
+                    disabled={busy || (dayTechs[day] ?? available) <= 0}
+                    onClick={() =>
+                      void changeDayTechs(day, (dayTechs[day] ?? available) - 1)
+                    }
+                  >
+                    −
+                  </button>
+                  <strong className="min-w-[24px] text-center text-ink">
+                    {dayTechs[day] ?? available}
+                  </strong>
+                  <button
+                    className="btn btn-small min-w-[44px] min-h-[44px]"
+                    type="button"
+                    aria-label={`Aumentar técnicos de ${formatDate(day)}`}
+                    disabled={busy || (dayTechs[day] ?? available) >= 20}
+                    onClick={() =>
+                      void changeDayTechs(day, (dayTechs[day] ?? available) + 1)
+                    }
+                  >
+                    +
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+        <details className="mt-1 mb-4 text-muted text-[0.9rem]">
           <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-2 [overflow-wrap:anywhere]">Como o planejamento automático funciona</summary>
           <ul className="mt-1 pl-5 max-[640px]:pl-4 grid gap-1.5 leading-relaxed [overflow-wrap:anywhere]">
             <li>As manutenções acontecem <strong>entre a primeira e a segunda semana do mês (primeiros 10 dias úteis)</strong>, mirando <strong>cerca de 4 unidades por dia</strong> (meta de equilíbrio, não teto rígido — alguns dias terão 5) e preferindo os dias mais cedo, só em dias úteis (seg–sex) fora dos feriados nacionais. O transbordo permitido é até o fim da segunda semana, nunca depois do dia 15, e a tela avisa quantas unidades ficaram fora da janela e por quê. Edição manual continua livre para qualquer dia — exceções se resolvem editando.</li>
-            <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês.</li>
-            <li>O nº de colaboradores é só um parâmetro de capacidade, sem nomes: ele controla quantas rotas/unidades cabem por dia e por período, conforme a carga estimada. Com mais colaboradores, mais rotas em paralelo; com 1, os dias se espalham mais dentro da janela das duas primeiras semanas.</li>
+            <li>Um agrupamento de rota por vez, todas as paradas na mesma data e período, concentrado nos primeiros dias úteis do mês. Se o agrupamento inteiro não couber num dia com a equipe disponível, ele é repartido em partes que cabem — <strong>sem revisita</strong>: cada unidade é executada inteira numa única visita, nunca dividida entre dias ou períodos.</li>
+            <li><strong>Equipe mínima</strong>: Casa de Bombas + Central de Alarme exige <strong>no mínimo 2 técnicos</strong> na visita; Apenas Casa de Bombas pode ser 1 técnico; Apenas Central de Alarme assume 1 técnico (premissa, até confirmação). Unidade bombas+alarme nunca cai em dia com menos de 2 técnicos no automático.</li>
+            <li><strong>Técnicos disponíveis por dia</strong>: cada dia tem seu número, editável na lista do dia e no painel “Técnicos por dia” (falta, férias, atestado). Sem ajuste no dia, vale o padrão do mês. Alterar recalcula a viabilidade do dia na hora; gerar o planejamento de novo adapta os itens automáticos.</li>
             <li>Se a capacidade não couber, o plano compacta (mais de um agrupamento por dia, em períodos distintos) e avisa na tela em vez de estourar o horário comercial.</li>
             <li>Período conforme o “melhor horário” do cadastro; sem preenchimento, alterna manhã/tarde, com os grupos mais pesados de manhã.</li>
-            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade (tempo do cadastro; em branco, estimativa pelo tipo de serviço: 120 min para as unidades pesadas — as unidades marcadas como pesadas no cadastro —, 60 min para Casa de Bombas + Central de Alarme, 40 min para Apenas Central de Alarme ou Apenas Casa de Bombas). São estimativas até os tempos reais serem informados. Preencher tempo de atendimento e melhor horário nos cadastros refina os próximos planejamentos.</li>
-            <li><strong>Unidades pesadas (as unidades marcadas como pesadas no cadastro)</strong> têm muitos dispositivos e a visita é mais demorada: contam carga estimada maior (120 min sem tempo real preenchido), o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia (dia de pesada mira ficar abaixo das ~4 unidades).</li>
-            <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático transborda para o dia útil seguinte antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas (carga dividida entre os colaboradores) até os tempos reais serem preenchidos.</li>
+            <li>Carga estimada: deslocamento ida/volta à sede + atendimento por unidade, pelos tempos médios informados em 30/12/2026 — <strong>2h</strong> para Casa de Bombas + Central de Alarme, <strong>1h</strong> para Apenas Central de Alarme, <strong>40 min</strong> para Apenas Casa de Bombas e <strong>4h</strong> nos casos exclusivos (tempo cadastrado na unidade). Tempo preenchido no cadastro prevalece sobre a média do tipo; preencher o melhor horário também refina os próximos planejamentos.</li>
+            <li><strong>Unidades pesadas</strong> têm muitos dispositivos: o automático evita empilhá-las com muitas unidades ou entre si no mesmo dia (dia de pesada mira ficar abaixo das ~4 unidades) e casos exclusivos de 4h não empilham no mesmo dia.</li>
+            <li><strong>Horário comercial</strong>: expediente {formatClock(WORK_HOURS.workdayStart)}–{formatClock(WORK_HOURS.workdayEnd)}, mas as visitas só acontecem a partir das {formatClock(WORK_HOURS.visitStart)} e terminam até as {formatClock(WORK_HOURS.workdayEnd)}, com almoço {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)} sem atendimento. A manhã estimada começa às {formatClock(WORK_HOURS.visitStart)} e a tarde às {formatClock(WORK_HOURS.lunchEnd)} (ou quando a manhã terminar); se a carga atravessar o almoço, o término estimado pula o intervalo. O automático transborda para o dia útil seguinte antes de estourar o horário e avisa se algum agrupamento não couber. Horários são estimativas a partir das médias de atendimento, da equipe mínima de cada unidade e dos técnicos disponíveis no dia.</li>
             <li>Trimestrais só entram se vencidas ou sem visita registrada. Unidade já visitada no mês não é reagendada.</li>
             <li>Tudo é editável: toque num item para mudar data/período/observação ou excluir. Item editado ou adicionado à mão vira <strong>manual</strong>: ao regenerar o mês, o sistema pergunta se você quer <strong>manter os ajustes manuais</strong> (regenera só os automáticos ao redor) ou <strong>descartar e regenerar tudo</strong> do zero. Sem ajustes manuais no mês, regenera direto. Visitas confirmadas e outros meses nunca são afetados.</li>
             <li><strong>Google Agenda</strong>: o botão “Exportar para Google Agenda (.ics)” baixa os eventos do mês (um por rota/período, com horários estimados) para importar no Google Agenda em Configurações → Importar e exportar. É uma foto do mês: se o planejamento mudar, exporte e importe de novo. Para um dia específico, use o link “Google Agenda” ao lado de cada rota na lista abaixo.</li>
@@ -756,11 +875,56 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 );
               })}
             </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
+              <span className="text-muted text-[0.9rem]">Técnicos neste dia:</span>
+              <span className="inline-flex items-center gap-2">
+                <button
+                  className="btn btn-small min-w-[44px] min-h-[44px]"
+                  type="button"
+                  aria-label={`Diminuir técnicos de ${formatDate(day)}`}
+                  disabled={busy || (dayTechs[day] ?? available) <= 0}
+                  onClick={() =>
+                    void changeDayTechs(day, (dayTechs[day] ?? available) - 1)
+                  }
+                >
+                  −
+                </button>
+                <strong className="min-w-[24px] text-center">
+                  {dayTechs[day] ?? available}
+                </strong>
+                <button
+                  className="btn btn-small min-w-[44px] min-h-[44px]"
+                  type="button"
+                  aria-label={`Aumentar técnicos de ${formatDate(day)}`}
+                  disabled={busy || (dayTechs[day] ?? available) >= 20}
+                  onClick={() =>
+                    void changeDayTechs(day, (dayTechs[day] ?? available) + 1)
+                  }
+                >
+                  +
+                </button>
+              </span>
+              {dayTechs[day] === undefined && (
+                <span className="text-muted text-[0.85rem]">(padrão do mês)</span>
+              )}
+            </div>
+            {capacity.teamViolations.some((i) => i.plannedDate === day) && (
+              <p className="alert alert-error" role="alert">
+                ⚠ Equipe mínima neste dia:{" "}
+                {capacity.teamViolations
+                  .filter((i) => i.plannedDate === day)
+                  .map((i) => i.unitName)
+                  .join(", ")}{" "}
+                exige 2 técnicos (bombas+alarme) e o dia tem{" "}
+                {dayTechs[day] ?? available}. Aumente os técnicos do dia
+                ou mova a unidade — edição manual continua livre.
+              </p>
+            )}
             {(["manha", "tarde"] as const).some(
               (period) => capacity.schedules.get(`${day}:${period}`)?.overflows,
             ) && (
               <p className="alert alert-error" role="alert">
-                ⚠ Neste dia o término estimado passa das{" "}
+                ⚠ Risco de revisita: neste dia o término estimado passa das{" "}
                 {formatClock(WORK_HOURS.workdayEnd)} (fim do expediente).
                 Considere mover uma rota para outro dia/período — a edição
                 manual continua livre se for exceção combinada.
@@ -827,6 +991,14 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                             {item.source === "manual" && (
                               <span className="badge badge-neutral">manual</span>
                             )}
+                            {(() => {
+                              const unit = units.find((u) => u.id === item.unitId);
+                              return unit && minimumTechnicians(unit) > 1 ? (
+                                <span className="badge badge-neutral">
+                                  equipe mín. {minimumTechnicians(unit)} técnicos
+                                </span>
+                              ) : null;
+                            })()}
                             {item.notes && <span className="min-w-0 text-[0.86rem] text-muted [overflow-wrap:anywhere]">{item.notes}</span>}
                           </div>
                         </div>

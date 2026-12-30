@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   loadAgenda,
   loadAvailableCollaborators,
+  loadDayCapacities,
   todayIso,
 } from "@/lib/agenda-db";
 import { parseDate, parseMonth, parsePeriod } from "@/lib/agenda-input";
@@ -27,11 +28,13 @@ export async function GET(request: NextRequest) {
       parseMonth(todayIso().slice(0, 7));
     if (!parsed) return jsonError("Mês inválido.", 400);
     const [year, month] = parsed;
-    const [items, availableCollaborators] = await Promise.all([
-      loadAgenda(year, month),
-      loadAvailableCollaborators(),
-    ]);
-    return NextResponse.json({ items, availableCollaborators });
+    const [items, availableCollaborators, dayCapacities] =
+      await Promise.all([
+        loadAgenda(year, month),
+        loadAvailableCollaborators(),
+        loadDayCapacities(year, month),
+      ]);
+    return NextResponse.json({ items, availableCollaborators, dayCapacities });
   });
 }
 

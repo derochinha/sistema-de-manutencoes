@@ -18,6 +18,7 @@ export async function loadExport() {
     proposalItems,
     users,
     available,
+    dayCapacities,
   ] = await Promise.all([
       query("SELECT * FROM units ORDER BY sort_order ASC, id ASC"),
       query("SELECT * FROM visits ORDER BY visit_date ASC, id ASC"),
@@ -36,12 +37,16 @@ export async function loadExport() {
         "SELECT id, name, email, is_admin, created_at FROM users ORDER BY id ASC",
       ),
       loadAvailableCollaborators(),
+      query(
+        "SELECT planned_date, technicians FROM agenda_day_capacity ORDER BY planned_date ASC",
+      ),
     ]);
   return {
     exportedAt: new Date().toISOString(),
     system: "sistema-de-manutencoes",
     version: 1,
     settings: { availableCollaborators: available },
+    agendaDayCapacity: dayCapacities,
     units,
     visits,
     pendencies,

@@ -3,6 +3,22 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30
+
+- **Tempos médios de atendimento** (informados em 2026-12-30):
+  bombas+alarme **2h**, só alarme **1h**, só bombas **40 min** e
+  casos exclusivos **4h** cada (tempo cadastrado por backfill único
+  só onde está vazio, sem sobrescrever edição manual). Unidade
+  pesada não exclusiva usa a média do tipo. O automático evita
+  empilhar casos exclusivos de 4h no mesmo dia.
+- **Equipe mínima, técnicos por dia e sem revisita** (2026-12-30):
+  bombas+alarme exige ≥2 técnicos, bombas apenas pode ser 1,
+  alarme apenas assume 1 (premissa). Técnicos disponíveis diários
+  e editáveis (`agenda_day_capacity`, padrão do mês), com
+  recálculo imediato e alertas sem bloquear edição manual.
+  Unidade sempre inteira num dia; automático só agenda se couber
+  até as 16:24 com a equipe mínima.
+
 ## 2026-12-29
 
 - **Normas só na base, sem tela** (correção de escopo do Misael em

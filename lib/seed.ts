@@ -17,6 +17,8 @@ export interface SeedUnit {
   lat: number | null;
   lng: number | null;
   heavy: boolean;
+  /** Tempo de atendimento cadastrado (min); null = média do tipo. */
+  serviceMinutes: number | null;
 }
 
 /**
@@ -50,6 +52,9 @@ function exemplo(
     lat: COORDS[name]?.[0] ?? null,
     lng: COORDS[name]?.[1] ?? null,
     heavy: HEAVY_UNITS.includes(name),
+    serviceMinutes: EXCLUSIVE_UNITS.includes(name)
+      ? EXCLUSIVE_SERVICE_MINUTES
+      : null,
   };
 }
 
@@ -57,6 +62,16 @@ const BH = "Belo Horizonte/MG";
 
 /** Unidades pesadas fictícias de exemplo (muitos dispositivos). */
 export const HEAVY_UNITS = ["Unidade Pampulha", "Shopping Modelo", "Unidade Centro"];
+
+/** Casos exclusivos fictícios com tempo médio próprio de 4h (240 min),
+ * espelhando as médias informadas em 2026-12-30. */
+export const EXCLUSIVE_UNITS = [
+  "Galpão Logístico Alfa",
+  "Galpão Logístico Beta",
+  "Unidade Pampulha",
+  "Shopping Modelo",
+];
+export const EXCLUSIVE_SERVICE_MINUTES = 240;
 
 /** Tipos de serviço fictícios de exemplo. */
 export const SERVICE_TYPES: Record<string, string> = {

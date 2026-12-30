@@ -233,7 +233,9 @@ export function PrintPlan({
           Totais do mês: {days.length} dia{days.length === 1 ? "" : "s"} de rota ·{" "}
           {items.length} unidade{items.length === 1 ? "" : "s"} · carga estimada{" "}
           {formatMinutes(totalMinutes)} (deslocamento ida/volta à sede + atendimento
-          estimado por tipo de serviço, até os tempos reais serem informados).
+          pelos tempos médios por tipo de serviço informados em 30/12/2026:
+          bombas+alarme 2h, só alarme 1h, só bombas 40 min, casos
+          exclusivos 4h).
           Horários estimados dentro do horário comercial (visitas a partir
           das {formatClock(WORK_HOURS.visitStart)}, término até{" "}
           {formatClock(WORK_HOURS.workdayEnd)}, almoço{" "}

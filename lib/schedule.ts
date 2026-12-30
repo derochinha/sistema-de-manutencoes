@@ -16,7 +16,7 @@
  * - A carga estimada do período (deslocamento + atendimento) é
  *   dividida entre os colaboradores disponíveis (parâmetro de
  *   capacidade, sem nomes), em paralelo. São estimativas até os
- *   tempos reais de atendimento serem preenchidos no cadastro.
+ *   tempos médios de atendimento (2026-12-30) e do cadastro.
  */
 
 export type SchedulePeriod = "manha" | "tarde";
@@ -150,4 +150,93 @@ export function daySchedules(
 /** Rótulo "≈08:00–11:05" para exibição. */
 export function scheduleLabel(schedule: PeriodSchedule): string {
   return `≈${formatClock(schedule.start)}–${formatClock(schedule.end)}`;
+}
+
+/** Tarefa com equipe mínima: ocupa `technicians` técnicos por `minutes`. */
+export interface TeamTask {
+  minutes: number;
+  technicians: number;
+}
+
+/**
+ * Tempo decorrido (minutos úteis) para executar as tarefas com
+ * `technicians` técnicos disponíveis, respeitando a equipe mínima de
+ * cada tarefa (2026-12-30): bombas+alarme ocupa 2 técnicos pelo tempo
+ * médio inteiro; bombas ou alarme apenas ocupam 1 (premissa para
+ * alarme). Simulação gulosa: tarefas de maior equipe primeiro, cada
+ * uma começa quando há técnicos livres suficientes. Retorna Infinity
+ * se alguma tarefa exige mais técnicos do que há disponíveis.
+ */
+export function simulateTeamTasks(
+  tasks: TeamTask[],
+  technicians: number,
+): number {
+  const available = Math.max(0, Math.floor(technicians) || 0);
+  if (tasks.length === 0) return 0;
+  if (available === 0) return Number.POSITIVE_INFINITY;
+  const freeAt = new Array<number>(available).fill(0);
+  const sorted = [...tasks].sort(
+    (a, b) => b.technicians - a.technicians || b.minutes - a.minutes,
+  );
+  let finish = 0;
+  for (const task of sorted) {
+    const need = Math.max(1, Math.floor(task.technicians) || 1);
+    if (need > available) return Number.POSITIVE_INFINITY;
+    const order = freeAt
+      .map((time, index) => ({ time, index }))
+      .sort((a, b) => a.time - b.time);
+    const chosen = order.slice(0, need);
+    const start = Math.max(...chosen.map((c) => c.time));
+    const end = start + Math.max(0, task.minutes);
+    for (const c of chosen) freeAt[c.index] = end;
+    finish = Math.max(finish, end);
+  }
+  return finish;
+}
+
+/**
+ * Horários estimados do dia a partir das tarefas de cada período e
+ * dos técnicos disponíveis NAQUELE dia. Sem revisita: o dia só é
+ * viável se tudo terminar até as 16:24 (444 min úteis).
+ */
+export function dayTeamSchedules(
+  morningTasks: TeamTask[],
+  afternoonTasks: TeamTask[],
+  technicians: number,
+): { manha: PeriodSchedule | null; tarde: PeriodSchedule | null } {
+  const make = (
+    period: SchedulePeriod,
+    tasks: TeamTask[],
+    startOffset: number,
+  ): PeriodSchedule | null => {
+    if (tasks.length === 0) return null;
+    const elapsed = simulateTeamTasks(tasks, technicians);
+    const load = tasks.reduce((sum, t) => sum + t.minutes, 0);
+    const start =
+      period === "manha"
+        ? WORK_HOURS.visitStart
+        : addWorkingMinutes(WORK_HOURS.visitStart, startOffset);
+    const end = Number.isFinite(elapsed)
+      ? addWorkingMinutes(start, elapsed)
+      : WORK_HOURS.workdayEnd + 1;
+    return {
+      period,
+      start,
+      end,
+      loadMinutes: load,
+      elapsedMinutes: Number.isFinite(elapsed) ? elapsed : load,
+      overflows: !Number.isFinite(elapsed) || end > WORK_HOURS.workdayEnd,
+      startsEarly: false,
+    };
+  };
+  const manha = make("manha", morningTasks, 0);
+  const morningElapsed = simulateTeamTasks(morningTasks, technicians);
+  // Tarde começa às 13:00 (offset 240 min úteis) ou quando a manhã
+  // terminar, o que for mais tarde.
+  const afternoonOffset = Math.max(
+    PERIOD_WINDOW_MINUTES.manha,
+    Number.isFinite(morningElapsed) ? morningElapsed : PERIOD_WINDOW_MINUTES.manha,
+  );
+  const tarde = make("tarde", afternoonTasks, afternoonOffset);
+  return { manha, tarde };
 }

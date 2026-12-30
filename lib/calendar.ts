@@ -19,12 +19,12 @@
  *
  * Um evento por rota/período, com os horários estimados de
  * lib/schedule.ts (manhã a partir das 08:00, tarde a partir das
- * 13:00 ou do fim da manhã, almoço pulado, carga dividida entre os
- * colaboradores). Fuso America/Sao_Paulo.
+ * 13:00 ou do fim da manhã, almoço pulado, equipe mínima por
+ * unidade e técnicos de cada dia). Fuso America/Sao_Paulo.
  */
 
-import { estimatedServiceMinutes, travelMinutes } from "./agenda";
-import { daySchedules, formatClock } from "./schedule";
+import { groupTasks } from "./agenda";
+import { dayTeamSchedules, formatClock, type TeamTask } from "./schedule";
 import type { AgendaItem, AgendaPeriod, Unit } from "./types";
 
 export interface CalendarEvent {
@@ -60,37 +60,37 @@ export function buildCalendarEvents(
   items: AgendaItem[],
   units: Unit[],
   collaborators: number,
+  dayTechnicians: Record<string, number> = {},
 ): CalendarEvent[] {
   const unitById = new Map(units.map((u) => [u.id, u]));
 
-  // Carga por data/período (todas as rotas) para o horário estimado,
-  // mesma conta da tela da agenda: atendimento por unidade +
-  // deslocamento uma vez por agrupamento no período.
-  const periodLoad = new Map<string, number>();
-  const seenGroupSlot = new Set<string>();
+  // Tarefas por data/período (unidades inteiras com equipe mínima
+  // + deslocamento por agrupamento) para o horário estimado, mesma
+  // conta da tela da agenda e dos técnicos de cada dia.
+  const groupUnits = new Map<string, Unit[]>();
   for (const item of items) {
     const unit = unitById.get(item.unitId);
-    const key = `${item.plannedDate}:${item.period}`;
-    let load = periodLoad.get(key) ?? 0;
-    load += estimatedServiceMinutes({
-      serviceMinutes: unit?.serviceMinutes ?? null,
-      serviceType: unit?.serviceType ?? null,
-      heavy: unit?.heavy,
-    });
-    const groupKey = `${key}:${item.routeGroup}`;
-    if (!seenGroupSlot.has(groupKey)) {
-      seenGroupSlot.add(groupKey);
-      load += travelMinutes(unit?.routeNote ?? null);
-    }
-    periodLoad.set(key, load);
+    if (!unit) continue;
+    const key = `${item.plannedDate}:${item.period}:${item.routeGroup}`;
+    const list = groupUnits.get(key) ?? [];
+    list.push(unit);
+    groupUnits.set(key, list);
+  }
+  const tasksPerPeriod = new Map<string, TeamTask[]>();
+  for (const [key, list] of groupUnits) {
+    const periodKey = key.split(":").slice(0, 2).join(":");
+    tasksPerPeriod.set(periodKey, [
+      ...(tasksPerPeriod.get(periodKey) ?? []),
+      ...groupTasks(list),
+    ]);
   }
   const schedules = new Map<string, { start: number; end: number }>();
   const dates = [...new Set(items.map((i) => i.plannedDate))];
   for (const date of dates) {
-    const day = daySchedules(
-      periodLoad.get(`${date}:manha`) ?? 0,
-      periodLoad.get(`${date}:tarde`) ?? 0,
-      collaborators,
+    const day = dayTeamSchedules(
+      tasksPerPeriod.get(`${date}:manha`) ?? [],
+      tasksPerPeriod.get(`${date}:tarde`) ?? [],
+      dayTechnicians[date] ?? collaborators,
     );
     for (const schedule of [day.manha, day.tarde]) {
       if (schedule) {

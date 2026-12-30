@@ -56,14 +56,14 @@ sortOrder, lat, lng`.
 ### Agenda mensal
 | Método | Rota | Auth | Descrição |
 |---|---|---|---|
-| GET | `/api/agenda?month=AAAA-MM` | sessão | `{items[], availableCollaborators}` |
+| GET | `/api/agenda?month=AAAA-MM` | sessão | `{items[], availableCollaborators, dayCapacities{data: técnicos}}` |
 | POST | `/api/agenda` | sessão | adiciona item manual `{unitId, plannedDate, period, notes?}` |
 | PATCH | `/api/agenda/{id}` | sessão | muda data/período/nota (vira manual) |
 | DELETE | `/api/agenda/{id}` | sessão | remove item |
 | POST | `/api/agenda/generate` | sessão | gera planejamento `{month, manualMode?}` (entre 1ª e 2ª semana, ~4 un./dia). Com itens manuais no mês, `manualMode` é obrigatório: `"keep"` mantém os ajustes manuais, `"discard"` apaga os manuais do mês e regenera tudo; sem modo e havendo manuais → 409 `{code: "manual-items-exist", manualCount, manualItems[]}` e nada muda. Sem manuais, gera direto |
 | GET | `/api/agenda/export?month=AAAA-MM` | sessão | baixa a agenda do mês em `.ics` (Google Agenda/Outlook/Apple) |
 | POST | `/api/agenda/move-group` | sessão | move um agrupamento `{month, routeGroup, plannedDate, period}` |
-| PATCH | `/api/agenda/settings` | sessão | capacidade `{availableCollaborators: 1–20}` |
+| PATCH | `/api/agenda/settings` | sessão | padrão do mês `{availableCollaborators: 1–20}` ou técnicos do dia `{date, technicians: 0–20|null}` |
 
 Item da agenda: `{id, unitId, unitName, client, routeGroup, plannedDate,
 period (manha|tarde), source (auto|manual), notes, status

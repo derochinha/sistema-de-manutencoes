@@ -1,5 +1,11 @@
 import { Pool, type PoolClient } from "pg";
-import { HEAVY_UNITS, SEED_UNITS, SERVICE_TYPES } from "./seed";
+import {
+  EXCLUSIVE_SERVICE_MINUTES,
+  EXCLUSIVE_UNITS,
+  HEAVY_UNITS,
+  SEED_UNITS,
+  SERVICE_TYPES,
+} from "./seed";
 import { NC_SEED_MARKER, SEED_NONCONFORMITIES } from "./nc-seed";
 import { generatePlanInTx } from "./agenda";
 
@@ -165,6 +171,15 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT
 );
 
+-- Técnicos disponíveis por dia da agenda (2026-12-30): editável dia
+-- a dia (falta/férias/atestado); sem registro, vale a capacidade
+-- padrão do mês (app_meta 'agenda_available_collaborators').
+CREATE TABLE IF NOT EXISTS agenda_day_capacity (
+  planned_date DATE PRIMARY KEY,
+  technicians INTEGER NOT NULL CHECK (technicians >= 0 AND technicians <= 20),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Não conformidades (NC): rastreio de gestão ligado à unidade (e
 -- opcionalmente à visita). Código sequencial por unidade + sistema;
 -- relatórios de bombas e de alarme sempre separados.
@@ -298,8 +313,9 @@ export function ensureDb(): Promise<void> {
               `INSERT INTO units
                  (name, client, legal_name, cnpj, address, city, route_group,
                   route_note, frequency_months, service_type, contact_name,
-                  contact_phone, notes, sort_order, lat, lng, heavy)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+                  contact_phone, notes, sort_order, lat, lng, heavy,
+                  service_minutes)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
               [
                 unit.name,
                 unit.client,
@@ -318,6 +334,7 @@ export function ensureDb(): Promise<void> {
                 unit.lat,
                 unit.lng,
                 unit.heavy,
+                unit.serviceMinutes,
               ],
             );
           }
@@ -361,6 +378,23 @@ export function ensureDb(): Promise<void> {
           }
           await client.query(
             "INSERT INTO app_meta (key, value) VALUES ('heavy_units_2026_12_29', 'done') ON CONFLICT (key) DO NOTHING",
+          );
+        }
+        // Tempos médios de 2026-12-30: casos exclusivos com 4h
+        // cadastradas uma única vez, só onde está vazio, sem
+        // sobrescrever edição manual posterior.
+        const exclusiveTimesSeeded = await client.query(
+          "SELECT key FROM app_meta WHERE key = 'exclusive_service_minutes_2026_12_30'",
+        );
+        if (!exclusiveTimesSeeded.rows.length) {
+          for (const name of EXCLUSIVE_UNITS) {
+            await client.query(
+              "UPDATE units SET service_minutes = $1 WHERE name = $2 AND service_minutes IS NULL",
+              [EXCLUSIVE_SERVICE_MINUTES, name],
+            );
+          }
+          await client.query(
+            "INSERT INTO app_meta (key, value) VALUES ('exclusive_service_minutes_2026_12_30', 'done') ON CONFLICT (key) DO NOTHING",
           );
         }
         // Replanejamento de janeiro/2027 com a lógica de horário

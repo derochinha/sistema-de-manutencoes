@@ -107,10 +107,12 @@ Postgres — ver `docs/ARQUITETURA.md`.
    fora da janela das duas primeiras semanas e por quê. Edição manual é livre para
    qualquer dia.
 
-2. **Capacidade sem nomes**: o nº de colaboradores é só um parâmetro
-   (padrão 2, editável na agenda) que controla quantas rotas/unidades
-   cabem por dia/período. Não nomear colaboradores nem atribuir
-   responsável por rota.
+2. **Capacidade sem nomes, técnicos por dia** (2026-12-30): padrão
+   do mês (2) + número próprio editável por dia
+   (`agenda_day_capacity`). Equipe mínima: bombas+alarme ≥2
+   técnicos, bombas apenas 1, alarme apenas 1 (premissa). Sem
+   revisita: unidade inteira num dia e automático só agenda se
+   couber até as 16:24 com a equipe mínima.
 3. **Agrupamento = uma ida**: paradas do mesmo grupo na mesma data e
    período, na ordem cadastrada (`sort_order`). Rotas saem da sede e
    voltam a ela, exceto Pampulha/Norte, que termina na última parada
@@ -119,11 +121,13 @@ Postgres — ver `docs/ARQUITETURA.md`.
    "Casa de Bombas + Central de Alarme" (13 unidades),
    "Apenas Central de Alarme",
    "Apenas Casa de Bombas" (7 unidades).
-5. **Estimativas de carga**: deslocamento ida/volta à sede (do
-   `route_note`) + atendimento por unidade. Sem `service_minutes`
-   preenchido, estima pelo tipo: **60 min** (bombas+alarme) / **40 min**
-   (um sistema só). São estimativas declaradas na tela até os tempos
-   reais serem informados.
+5. **Tempos médios de atendimento** (2026-12-30): carga =
+   deslocamento ida/volta à sede (do `route_note`) + atendimento
+   por unidade. Sem `service_minutes` preenchido, usa a média do
+   tipo: **120 min / 2h** (bombas+alarme), **60 min / 1h** (só
+   alarme), **40 min** (só bombas). Casos exclusivos têm
+   **240 min / 4h** cadastrados por backfill único só onde estava
+   vazio, sem sobrescrever edição manual.
 5c. **Horário comercial das visitas** (2026-12-29, `lib/schedule.ts`):
    expediente **07:00–16:24**, mas as visitas só acontecem dentro de
    **08:00–16:24**, com **almoço padrão 12:00–13:00** (1h, CLT;
@@ -131,7 +135,7 @@ Postgres — ver `docs/ARQUITETURA.md`.
    estimada começa às 08:00; tarde às 13:00 ou quando a manhã
    estimada terminar; carga que atravessa o almoço pula o intervalo.
    A carga do período é dividida entre os colaboradores disponíveis
-   (estimativas até os tempos reais serem preenchidos). O automático
+   (estimativas a partir das médias de atendimento de 2026-12-30). O automático
    nunca termina período depois das 16:24: transborda para o dia útil seguinte e
    avisa se um agrupamento não couber. Item manual fora do horário
    gera alerta sem bloquear a edição.

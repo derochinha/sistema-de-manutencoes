@@ -27,7 +27,7 @@ migrações) e `lib/types.ts`.
 | route_note | TEXT null | ex.: tempo estimado ida/volta à sede |
 | frequency_months | INTEGER | 1 = mensal, 3 = trimestral |
 | service_type | TEXT null | termos completos (ver HANDOFF) |
-| service_minutes | INTEGER null | tempo real de atendimento; null = estimativa |
+| service_minutes | INTEGER null | tempo de atendimento cadastrado; null = média do tipo (2026-12-30: bombas+alarme 120, só alarme 60, só bombas 40; exclusivas 240 cadastrados) |
 | best_time | TEXT null | melhor horário; null = alterna |
 | contact_name, contact_phone | TEXT null | contato no local |
 | notes | TEXT null | observações de gestão |
@@ -35,6 +35,12 @@ migrações) e `lib/types.ts`.
 | sort_order | INTEGER | ordem das paradas na rota |
 | lat, lng | DOUBLE null | coordenadas p/ mapa impresso |
 | created_at | TIMESTAMPTZ | |
+
+### `agenda_day_capacity` (técnicos por dia, 2026-12-30)
+| Coluna | Tipo | Notas |
+|---|---|---|
+| planned_date | DATE PK | dia da agenda |
+| technicians | INTEGER | técnicos disponíveis no dia (0–20); sem registro, vale o padrão do mês em `app_meta` |
 
 ### `visits` (confirmações de visita — espelho de gestão)
 | Coluna | Tipo | Notas |

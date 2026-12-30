@@ -27,18 +27,21 @@
  *   com os grupos mais pesados de manhã.
  * - Carga estimada por grupo = deslocamento do routeNote (ida/volta à
  *   sede) + atendimento por unidade (service_minutes quando preenchido;
- *   sem preenchimento, estima pelo tipo de serviço: 60 min para
- *   "Casa de Bombas + Central de Alarme", 40 min para "Apenas Central
- *   de Alarme", "Apenas Casa de Bombas" ou tipo em branco —
- *   estimativas ajustáveis ao preencher o tempo real no cadastro).
+ *   sem preenchimento, usa os tempos médios informados por Misael em
+ *   2026-12-30 pelo tipo de serviço: 120 min (2h) para "Casa de
+ *   Bombas + Central de Alarme", 60 min (1h) para "Apenas Central de
+ *   Alarme" e 40 min para "Apenas Casa de Bombas" (tipo em branco:
+ *   40 min) — ajustáveis ao preencher o tempo da unidade no cadastro.
+ *   Casos exclusivos têm 240 min
+ *   (4h) cadastrados em service_minutes por backfill único que não
+ *   sobrescreve edição manual posterior.
  * - Periodicidade: mensais entram todo mês; unidades com frequência
  *   maior (ex.: trimestral) só entram se nunca foram visitadas ou se o
  *   vencimento cair até o fim do mês planejado.
  * - Unidade já visitada no mês planejado não é reagendada.
  * - Unidades pesadas (muitos dispositivos, marcadas com `heavy` no
  *   cadastro): visita mais demorada,
- *   então contam carga estimada maior (120 min quando o tempo real
- *   não está preenchido) e a atribuição penaliza empilhar unidade
+ *   então a atribuição penaliza empilhar unidade
  *   pesada com outra pesada ou com muitas unidades no mesmo dia
  *   (dia de pesada mira ficar abaixo da meta de ~4).
  * - Horário comercial (2026-12-29, ver lib/schedule.ts): expediente
@@ -58,7 +61,14 @@
  */
 
 import type { PoolClient } from "pg";
-import { daySchedules, PERIOD_WINDOW_MINUTES, WORK_HOURS } from "./schedule";
+import {
+  dayTeamSchedules,
+  PERIOD_WINDOW_MINUTES,
+  simulateTeamTasks,
+  VISIT_DAY_MINUTES,
+  WORK_HOURS,
+  type TeamTask,
+} from "./schedule";
 
 export type AgendaPeriod = "manha" | "tarde";
 
@@ -95,6 +105,8 @@ export interface SlotOccupancy {
   routes: number;
   units: number;
   minutes: number;
+  /** Tarefas do período (unidades + deslocamento) com equipe mínima. */
+  tasks?: TeamTask[];
 }
 
 export interface PlanOptions {
@@ -104,6 +116,9 @@ export interface PlanOptions {
   manualOccupancy?: Map<string, SlotOccupancy>;
   /** Agrupamentos manuais já presentes por data. */
   manualGroupsPerDay?: Map<string, number>;
+  /** Técnicos disponíveis por data (AAAA-MM-DD); sem registro, usa
+   * a capacidade padrão do mês. Editável dia a dia (falta/férias). */
+  dayTechnicians?: Map<string, number>;
 }
 
 export interface PlanResult {
@@ -125,17 +140,20 @@ export interface PlanResult {
   outsideWindowUnits: number;
 }
 
-export const DEFAULT_SERVICE_MINUTES = 40;
-/** Estimativa para unidade pesada (muitos dispositivos). */
-export const HEAVY_SERVICE_MINUTES = 120;
-/** Estimativa quando há os dois sistemas (alarme + casa de bombas). */
-export const BOTH_SYSTEMS_SERVICE_MINUTES = 60;
+/** Tempos médios de atendimento informados por Misael em 2026-12-30. */
+export const DEFAULT_SERVICE_MINUTES = 40; // Apenas Casa de Bombas (e tipo em branco)
+export const ALARM_ONLY_SERVICE_MINUTES = 60; // Apenas Central de Alarme: 1h
+export const BOTH_SYSTEMS_SERVICE_MINUTES = 120; // Bombas + alarme: 2h
+/** Casos exclusivos: 4h, via cadastro. */
+export const EXCLUSIVE_SERVICE_MINUTES = 240;
 
 /**
  * Tempo de atendimento usado na carga estimada: o tempo do cadastro,
- * quando preenchido; senão, estimativa pelo tipo de serviço (60 min
- * para os dois sistemas, 40 min para um só ou tipo em branco).
- * São estimativas até os tempos reais serem informados.
+ * quando preenchido (casos exclusivos têm 240 min cadastrados);
+ * senão, o tempo médio do tipo de serviço informado em 2026-12-30
+ * (120 min bombas+alarme, 60 min só alarme, 40 min só bombas).
+ * Unidade pesada não altera o tempo: usa o padrão do tipo salvo
+ * edição manual; `heavy` só penaliza o empilhamento.
  */
 export function estimatedServiceMinutes(unit: {
   serviceMinutes: number | null;
@@ -143,11 +161,50 @@ export function estimatedServiceMinutes(unit: {
   heavy?: boolean;
 }): number {
   if (unit.serviceMinutes !== null) return unit.serviceMinutes;
-  if (unit.heavy) return HEAVY_SERVICE_MINUTES;
   const type = (unit.serviceType ?? "").toLowerCase();
-  const both = type.includes("alarme") && type.includes("bomba");
-  return both ? BOTH_SYSTEMS_SERVICE_MINUTES : DEFAULT_SERVICE_MINUTES;
+  const alarm = type.includes("alarme");
+  const pumps = type.includes("bomba");
+  if (alarm && pumps) return BOTH_SYSTEMS_SERVICE_MINUTES;
+  if (alarm) return ALARM_ONLY_SERVICE_MINUTES;
+  return DEFAULT_SERVICE_MINUTES;
 }
+/**
+ * Equipe mínima da visita (regra de Misael em 2026-12-30):
+ * "Casa de Bombas + Central de Alarme" exige no mínimo 2 técnicos;
+ * "Apenas Casa de Bombas" pode ser 1 técnico. "Apenas Central de
+ * Alarme" não foi especificado: premissa declarada de 1 técnico
+ * (fácil de mudar aqui se ele corrigir).
+ */
+export function minimumTechnicians(unit: {
+  serviceType: string | null;
+}): number {
+  const type = (unit.serviceType ?? "").toLowerCase();
+  return type.includes("alarme") && type.includes("bomba") ? 2 : 1;
+}
+
+/** Tarefas de um conjunto de unidades do mesmo agrupamento/período:
+ * deslocamento uma vez (equipe da rota) + cada unidade inteira com
+ * sua equipe mínima — unidade nunca é dividida (sem revisita). */
+export function groupTasks(
+  units: {
+    serviceMinutes: number | null;
+    serviceType: string | null;
+    heavy?: boolean;
+    routeNote: string | null;
+  }[],
+): TeamTask[] {
+  if (units.length === 0) return [];
+  const travel = Math.max(...units.map((u) => travelMinutes(u.routeNote)));
+  const routeTeam = Math.max(...units.map((u) => minimumTechnicians(u)));
+  return [
+    { minutes: travel, technicians: routeTeam },
+    ...units.map((u) => ({
+      minutes: estimatedServiceMinutes(u),
+      technicians: minimumTechnicians(u),
+    })),
+  ];
+}
+
 export const DEFAULT_TRAVEL_MINUTES = 45;
 /** Janela nominal da manhã (08:00–12:00), ver lib/schedule.ts. */
 export const PERIOD_CAPACITY_MINUTES = PERIOD_WINDOW_MINUTES.manha;
@@ -291,9 +348,14 @@ function preferredPeriod(units: PlanUnit[]): AgendaPeriod | null {
 }
 
 interface GroupPlan {
+  /** routeGroup ou routeGroup#n quando o agrupamento é dividido em
+   * partes que cabem inteiras num dia (sem revisita). */
+  key: string;
   routeGroup: string;
   units: PlanUnit[];
   loadMinutes: number;
+  tasks: TeamTask[];
+  minTechnicians: number;
   period: AgendaPeriod | null;
   firstSortOrder: number;
 }
@@ -332,25 +394,54 @@ export function planMonth(
     byGroup.set(unit.routeGroup, list);
   }
 
-  const groups: GroupPlan[] = [...byGroup.entries()]
-    .map(([routeGroup, groupUnits]) => {
-      const sorted = [...groupUnits].sort(
-        (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
-      );
-      const travel = Math.max(...sorted.map((u) => travelMinutes(u.routeNote)));
-      const service = sorted.reduce(
+  // Agrupamentos divididos em partes que cabem INTEIRAS num dia
+  // (sem revisita, 2026-12-30): se o agrupamento todo, com a equipe
+  // mínima de cada unidade e os técnicos padrão do mês, não termina
+  // até as 16:24, ele é repartido na ordem cadastrada em partes que
+  // cabem — cada unidade sempre inteira num único dia/período.
+  const referenceTechnicians = Math.max(
+    1,
+    Math.floor(options.capacityCollaborators ?? 2) || 1,
+  );
+  const groups: GroupPlan[] = [];
+  for (const [routeGroup, groupUnits] of byGroup.entries()) {
+    const sorted = [...groupUnits].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id,
+    );
+    const chunks: PlanUnit[][] = [];
+    let current: PlanUnit[] = [];
+    for (const unit of sorted) {
+      const candidate = [...current, unit];
+      const fits =
+        simulateTeamTasks(groupTasks(candidate), referenceTechnicians) <=
+        VISIT_DAY_MINUTES;
+      if (current.length > 0 && !fits) {
+        chunks.push(current);
+        current = [unit];
+      } else {
+        current = candidate;
+      }
+    }
+    if (current.length > 0) chunks.push(current);
+    chunks.forEach((chunk, index) => {
+      const travel = Math.max(...chunk.map((u) => travelMinutes(u.routeNote)));
+      const service = chunk.reduce(
         (sum, u) => sum + estimatedServiceMinutes(u),
         0,
       );
-      return {
+      groups.push({
+        key: chunks.length > 1 ? `${routeGroup}#${index + 1}` : routeGroup,
         routeGroup,
-        units: sorted,
+        units: chunk,
         loadMinutes: travel + service,
-        period: preferredPeriod(sorted),
-        firstSortOrder: Math.min(...sorted.map((u) => u.sortOrder)),
-      };
-    })
-    .sort((a, b) => a.firstSortOrder - b.firstSortOrder);
+        tasks: groupTasks(chunk),
+        minTechnicians: Math.max(...chunk.map((u) => minimumTechnicians(u))),
+        period: preferredPeriod(chunk),
+        firstSortOrder: Math.min(...chunk.map((u) => u.sortOrder)),
+      });
+    });
+  }
+  groups.sort((a, b) => a.firstSortOrder - b.firstSortOrder);
 
   if (groups.length === 0) {
     return {
@@ -411,20 +502,20 @@ export function planMonth(
   // e o restante alternando manhã/tarde.
   const byLoad = [...groups].sort((a, b) => b.loadMinutes - a.loadMinutes);
   const heavyGroups = new Set(
-    byLoad.slice(0, Math.ceil(byLoad.length / 4)).map((g) => g.routeGroup),
+    byLoad.slice(0, Math.ceil(byLoad.length / 4)).map((g) => g.key),
   );
   let alternate: AgendaPeriod = "tarde";
   const preferredByGroup = new Map<string, AgendaPeriod>();
   for (const group of groups) {
     if (group.period) {
-      preferredByGroup.set(group.routeGroup, group.period);
+      preferredByGroup.set(group.key, group.period);
     } else if (
       group.loadMinutes > PERIOD_CAPACITY_MINUTES ||
-      heavyGroups.has(group.routeGroup)
+      heavyGroups.has(group.key)
     ) {
-      preferredByGroup.set(group.routeGroup, "manha");
+      preferredByGroup.set(group.key, "manha");
     } else {
-      preferredByGroup.set(group.routeGroup, alternate);
+      preferredByGroup.set(group.key, alternate);
       alternate = alternate === "tarde" ? "manha" : "tarde";
     }
   }
@@ -452,6 +543,7 @@ export function planMonth(
   const dayMinutes = new Map<string, number>();
   const dayUnits = new Map<string, number>();
   const dayHeavy = new Map<string, number>();
+  const dayExclusive = new Map<string, number>();
   for (const [key, value] of occupancy) {
     const date = key.slice(0, 10);
     dayMinutes.set(date, (dayMinutes.get(date) ?? 0) + value.minutes);
@@ -464,7 +556,7 @@ export function planMonth(
   const unscheduledGroups: string[] = [];
 
   for (const group of byLoad) {
-    const preferred = preferredByGroup.get(group.routeGroup) as AgendaPeriod;
+    const preferred = preferredByGroup.get(group.key) as AgendaPeriod;
     const periods: AgendaPeriod[] =
       preferred === "manha" ? ["manha", "tarde"] : ["tarde", "manha"];
     let best: {
@@ -490,19 +582,30 @@ export function planMonth(
         // manhã). Fora do horário se qualquer período passar das
         // 16:24 — inclusive um período manual já estourado, caso em
         // que o automático não empilha mais carga naquele dia.
-        const schedules = daySchedules(
+        // Técnicos disponíveis NESTE dia (editável dia a dia;
+        // padrão = capacidade do mês) e equipe mínima do grupo:
+        // bombas+alarme nunca cai em dia com menos de 2 técnicos.
+        const dayTechnicians = Math.max(
+          0,
+          Math.floor(options.dayTechnicians?.get(date) ?? capacity) || 0,
+        );
+        const teamOk = group.minTechnicians <= dayTechnicians;
+        // Sem revisita: simula o dia inteiro com a equipe mínima de
+        // cada unidade; só agenda se tudo terminar até as 16:24.
+        const schedules = dayTeamSchedules(
           period === "manha"
-            ? slot.minutes + group.loadMinutes
-            : other.minutes,
+            ? [...(slot.tasks ?? []), ...group.tasks]
+            : (other.tasks ?? []),
           period === "tarde"
-            ? slot.minutes + group.loadMinutes
-            : other.minutes,
-          capacity,
+            ? [...(slot.tasks ?? []), ...group.tasks]
+            : (other.tasks ?? []),
+          dayTechnicians,
         );
         const timeOk =
+          teamOk &&
           !(schedules.manha?.overflows ?? false) &&
           !(schedules.tarde?.overflows ?? false);
-        const routesOk = slot.routes < capacity;
+        const routesOk = slot.routes < Math.max(1, dayTechnicians);
         let tier: number;
         if (!timeOk) tier = 3;
         else if (dayGroups < groupsPerDayCap && routesOk) tier = 0;
@@ -532,11 +635,22 @@ export function planMonth(
                 resultingUnits > TARGET_UNITS_PER_DAY
               ? 300_000
               : 0;
+        // Casos exclusivos de 4h (2026-12-30) não empilham: um
+        // agrupamento com unidade de 240 min ou mais evita dia que já
+        // tenha outra exclusiva.
+        const groupExclusive = group.units.filter(
+          (u) => estimatedServiceMinutes(u) >= EXCLUSIVE_SERVICE_MINUTES,
+        ).length;
+        const exclusivePenalty =
+          groupExclusive > 0 && (dayExclusive.get(date) ?? 0) > 0
+            ? 1_500_000
+            : 0;
         const score =
           tier * 10_000_000 +
           (windowDaySet.has(date) ? (firstWeekDaySet.has(date) ? 0 : 250_000) : 3_000_000) +
           excessPenalty +
           heavyPenalty +
+          exclusivePenalty +
           (period === preferred ? 0 : 100_000) +
           ((dayMinutes.get(date) ?? 0) + group.loadMinutes) * 10 +
           resultingUnits * 100 +
@@ -555,13 +669,19 @@ export function planMonth(
       unscheduledGroups.push(group.routeGroup);
       continue;
     }
-    assignment.set(group.routeGroup, chosen);
+    assignment.set(group.key, chosen);
     groupsPerDay.set(chosen.date, (groupsPerDay.get(chosen.date) ?? 0) + 1);
     const key = `${chosen.date}:${chosen.period}`;
-    const slot = occupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
+    const slot = occupancy.get(key) ?? {
+      routes: 0,
+      units: 0,
+      minutes: 0,
+      tasks: [],
+    };
     slot.routes += 1;
     slot.units += group.units.length;
     slot.minutes += group.loadMinutes;
+    slot.tasks = [...(slot.tasks ?? []), ...group.tasks];
     occupancy.set(key, slot);
     dayMinutes.set(
       chosen.date,
@@ -576,10 +696,17 @@ export function planMonth(
       (dayHeavy.get(chosen.date) ?? 0) +
         group.units.filter((u) => u.heavy).length,
     );
+    dayExclusive.set(
+      chosen.date,
+      (dayExclusive.get(chosen.date) ?? 0) +
+        group.units.filter(
+          (u) => estimatedServiceMinutes(u) >= EXCLUSIVE_SERVICE_MINUTES,
+        ).length,
+    );
   }
 
   const compactedGroups = groups.filter((group) => {
-    const slot = assignment.get(group.routeGroup);
+    const slot = assignment.get(group.key);
     return slot !== undefined && slot.tier >= 1;
   }).length;
   const overflowGroups = compactedGroups + unscheduledGroups.length;
@@ -588,7 +715,7 @@ export function planMonth(
   let windowUnits = 0;
   let outsideWindowUnits = 0;
   for (const group of groups) {
-    const slot = assignment.get(group.routeGroup);
+    const slot = assignment.get(group.key);
     if (!slot) continue;
     if (firstWeekDaySet.has(slot.date)) firstWeekUnits += group.units.length;
     else outsideFirstWeekUnits += group.units.length;
@@ -615,8 +742,10 @@ export function planMonth(
         (unscheduledGroups.length > 1 ? "ram" : "") +
         ` no horário comercial das visitas (08:00–${Math.floor(WORK_HOURS.workdayEnd / 60)}:${String(WORK_HOURS.workdayEnd % 60).padStart(2, "0")}, ` +
         "com almoço 12:00–13:00) em nenhum dia útil até o dia 15 " +
-        "com a capacidade atual, então ficou fora do planejamento " +
-        "automático. Aumente o nº de colaboradores ou adicione " +
+        "com os técnicos disponíveis de cada dia e a equipe mínima " +
+        "de cada unidade (bombas+alarme exige 2 técnicos), então " +
+        "ficou fora do planejamento automático para não gerar " +
+        "revisita. Aumente os técnicos de algum dia ou adicione " +
         "manualmente.",
     );
   }
@@ -634,7 +763,7 @@ export function planMonth(
 
   const items: PlannedItem[] = [];
   for (const group of groups) {
-    const slot = assignment.get(group.routeGroup);
+    const slot = assignment.get(group.key);
     if (!slot) continue;
     for (const unit of group.units) {
       items.push({
@@ -788,19 +917,33 @@ export async function generatePlanInTx(
   for (const row of discardManual ? [] : manual.rows) {
     const date = toDateOnly(row.planned_date);
     const key = `${date}:${row.period}`;
-    const slot = manualOccupancy.get(key) ?? { routes: 0, units: 0, minutes: 0 };
+    const slot = manualOccupancy.get(key) ?? {
+      routes: 0,
+      units: 0,
+      minutes: 0,
+      tasks: [],
+    };
     slot.units += 1;
-    slot.minutes += estimatedServiceMinutes({
+    const service = estimatedServiceMinutes({
       serviceMinutes:
         row.service_minutes === null ? null : Number(row.service_minutes),
       serviceType: row.service_type,
       heavy: Boolean(row.heavy),
     });
+    slot.minutes += service;
+    slot.tasks = [
+      ...(slot.tasks ?? []),
+      { minutes: service, technicians: minimumTechnicians({ serviceType: row.service_type }) },
+    ];
     const groupKey = `${key}:${row.route_group}`;
     if (!seenManualGroup.has(groupKey)) {
       seenManualGroup.add(groupKey);
       slot.routes += 1;
       slot.minutes += travelMinutes(row.route_note);
+      slot.tasks = [
+        { minutes: travelMinutes(row.route_note), technicians: minimumTechnicians({ serviceType: row.service_type }) },
+        ...(slot.tasks ?? []),
+      ];
       manualGroupsPerDay.set(date, (manualGroupsPerDay.get(date) ?? 0) + 1);
     }
     manualOccupancy.set(key, slot);
@@ -834,11 +977,29 @@ export async function generatePlanInTx(
     );
   }
 
+  // Técnicos disponíveis por dia (editável dia a dia na tela;
+  // sem registro no dia, vale a capacidade padrão do mês).
+  const dayCapacityRows = await client.query<{
+    planned_date: unknown;
+    technicians: number;
+  }>(
+    `SELECT planned_date, technicians FROM agenda_day_capacity
+      WHERE planned_date >= $1::date AND planned_date <= $2::date`,
+    [start, end],
+  );
+  const dayTechnicians = new Map<string, number>(
+    dayCapacityRows.rows.map((row) => [
+      toDateOnly(row.planned_date),
+      Number(row.technicians),
+    ]),
+  );
+
   const units = await loadPlanUnits(client, year, month);
   const planned = planMonth(units, year, month, today, manualUnitIds, {
     capacityCollaborators,
     manualOccupancy,
     manualGroupsPerDay,
+    dayTechnicians,
   });
   for (const item of planned.items) {
     await client.query(

@@ -124,6 +124,23 @@ export async function generatePlan(
  * Nº de colaboradores disponíveis: só um parâmetro de capacidade da
  * agenda (quantas rotas/unidades cabem por dia/período), sem nomes.
  */
+/** Técnicos disponíveis por dia do mês (só dias editados à mão). */
+export async function loadDayCapacities(
+  year: number,
+  month: number,
+): Promise<Record<string, number>> {
+  const [start, end] = monthRange(year, month);
+  const rows = (await query(
+    `SELECT planned_date, technicians FROM agenda_day_capacity
+      WHERE planned_date >= $1::date AND planned_date <= $2::date
+      ORDER BY planned_date ASC`,
+    [start, end],
+  )) as Row[];
+  return Object.fromEntries(
+    rows.map((row) => [toDateOnly(row.planned_date), Number(row.technicians)]),
+  );
+}
+
 export async function loadAvailableCollaborators(): Promise<number> {
   const rows = (await query(
     "SELECT value FROM app_meta WHERE key = 'agenda_available_collaborators'",
