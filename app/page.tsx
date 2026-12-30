@@ -14,6 +14,7 @@ import { Agenda } from "@/components/Agenda";
 import { Nonconformities } from "@/components/Nonconformities";
 import { daysBetween, ncAgeDays, ncIsOpen } from "@/lib/nc";
 import { BrandMark } from "@/components/BrandMark";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   allRoutesWhatsappMessage,
   formatDate,
@@ -871,7 +872,7 @@ export default function HomePage() {
         {/* Topbar clara: breadcrumb, busca Ctrl+K, relógio BH-MG.
             No modo embutido o host fornece a dele. */}
         {!embedded && (
-        <header className="app-chrome sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
+        <header className="app-chrome sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
           <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-2.5 sm:px-6">
             <span className="flex items-center gap-2 lg:hidden">
               <span className="grid h-9 w-9 place-items-center rounded-lg bg-sidebar">
@@ -902,7 +903,7 @@ export default function HomePage() {
               </span>
               <input
                 ref={searchRef}
-                className="min-h-[44px] w-full rounded-lg border border-line bg-[#f7f9fb] pr-16 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-white focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+                className="min-h-[44px] w-full rounded-lg border border-line bg-unit-bg pr-16 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-surface focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
                 type="search"
                 value={search}
                 onChange={(e) => {
@@ -912,12 +913,13 @@ export default function HomePage() {
                 placeholder="Buscar unidade"
                 aria-label="Buscar unidade"
               />
-              <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted sm:block">
+              <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted sm:block">
                 Ctrl K
               </kbd>
             </label>
 
             <TopClock />
+            <ThemeToggle />
             <button
               type="button"
               className="relative grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:text-ink"
@@ -927,7 +929,7 @@ export default function HomePage() {
             >
               <Icon d={ICONS.bell} />
               {bellCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-white" aria-hidden="true" />
+                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-surface" aria-hidden="true" />
               )}
             </button>
             <button
@@ -980,7 +982,7 @@ export default function HomePage() {
                 </span>
                 <input
                   ref={searchRef}
-                  className="min-h-[44px] w-full rounded-lg border border-line bg-[#f7f9fb] pr-3 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-white focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40 xl:pr-16"
+                  className="min-h-[44px] w-full rounded-lg border border-line bg-unit-bg pr-3 pl-9 text-base text-ink placeholder:text-muted focus:border-alarm focus:bg-surface focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40 xl:pr-16"
                   type="search"
                   value={search}
                   onChange={(e) => {
@@ -990,10 +992,11 @@ export default function HomePage() {
                   placeholder="Buscar unidade"
                   aria-label="Buscar unidade"
                 />
-                <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted xl:block">
+                <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[0.7rem] font-semibold text-muted xl:block">
                   Ctrl K
                 </kbd>
               </label>
+              <ThemeToggle />
               <button
                 type="button"
                 className="relative grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:text-ink"
@@ -1003,7 +1006,7 @@ export default function HomePage() {
               >
                 <Icon d={ICONS.bell} />
                 {bellCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-white" aria-hidden="true" />
+                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-alarm ring-2 ring-surface" aria-hidden="true" />
                 )}
               </button>
               <span
@@ -1011,7 +1014,7 @@ export default function HomePage() {
                 title={`${user.name} · ${user.isAdmin ? "Administrador" : "Usuário"}`}
               >
                 <span
-                  className="grid h-9 w-9 flex-none place-items-center rounded-full bg-[#e8edf1] text-[0.85rem] font-bold text-ink"
+                  className="grid h-9 w-9 flex-none place-items-center rounded-full bg-segmented-bg text-[0.85rem] font-bold text-ink"
                   aria-hidden="true"
                 >
                   {firstName.charAt(0).toUpperCase()}
@@ -1715,7 +1718,7 @@ export default function HomePage() {
             No modo embutido oficial ela é a navegação do módulo no
             celular (as abas ficam no desktop, sem duplicar). */}
         <nav
-          className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="app-chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/97 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
           aria-label="Navegação principal"
         >
           <ul className="m-0 grid list-none grid-cols-5 p-0">

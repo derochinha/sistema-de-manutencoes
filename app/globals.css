@@ -48,6 +48,53 @@
   --unit-bg: #fbfcfd;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(16, 24, 32, 0.05);
+  color-scheme: light;
+}
+
+/* Tema escuro (modos claro/escuro/sistema do JP Gestão, pedido de
+   Misael em 2026-12-30): mesmos tokens, valores escuros no padrão
+   da sidebar do host. `data-theme` é o tema já resolvido por
+   lib/theme.ts (sistema segue o prefers-color-scheme). Estados
+   continuam com símbolo além da cor (✓ ○ ▲ ● ⚠). As impressões
+   forçam os tokens claros no @media print — papel sempre claro. */
+:root[data-theme="dark"] {
+  --bg: #0d1218;
+  --surface: #161e27;
+  --ink: #e8edf2;
+  --muted: #9aa7b4;
+  --line: #2a3541;
+  --brand: #f0f3f6;
+  --brand-2: #c3ced8;
+  --sidebar: #0a0e13;
+  --sidebar-muted: #9aa7b4;
+  --alarm: #e5324d;
+  --alarm-dark: #c8102e;
+  --alarm-2: #f08a3c;
+  --ok: #3ecf8e;
+  --ok-bg: #123528;
+  --warn: #f0b84a;
+  --warn-bg: #3a2d10;
+  --danger: #ff8a80;
+  --danger-bg: #3d1a17;
+  --whatsapp: #25c05f;
+  --whatsapp-dark: #1faa55;
+  --segmented-bg: #232e3a;
+  --neutral-bg: #232e3a;
+  --info: #6db3e8;
+  --info-bg: #16324a;
+  --kpi-blue: #6db3e8;
+  --kpi-green: #3ecf8e;
+  --kpi-amber: #f0b84a;
+  --kpi-red: #ff5c73;
+  --risk-red-bg: #331714;
+  --risk-red-line: #6e2b25;
+  --risk-blue-bg: #122a3f;
+  --risk-blue-line: #2c4f6e;
+  --risk-amber-bg: #33270e;
+  --risk-amber-line: #6e5518;
+  --unit-bg: #1a232f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -133,7 +180,7 @@
    utilitárias do Tailwind direto no JSX. */
 @layer components {
   .btn {
-    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(16,24,32,0.04)] transition-colors duration-150 hover:bg-[#f4f7f9] hover:border-[#c9d3dc] disabled:cursor-wait disabled:opacity-55;
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-[9px] text-[0.92rem] font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(16,24,32,0.04)] transition-colors duration-150 hover:bg-unit-bg hover:border-muted/50 disabled:cursor-wait disabled:opacity-55;
   }
 
   .btn-primary {
@@ -149,7 +196,7 @@
   }
 
   .btn-danger-ghost {
-    @apply border-[#efc4c1] text-danger;
+    @apply border-danger/40 text-danger;
   }
 
   .badge {
@@ -199,7 +246,7 @@
   .field input,
   .field select,
   .field textarea {
-    @apply min-h-[46px] w-full max-w-full rounded-lg border border-line bg-white px-3 py-[11px] text-base text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40;
+    @apply min-h-[46px] w-full max-w-full rounded-lg border border-line bg-surface px-3 py-[11px] text-base text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40;
   }
 
   .segmented {
@@ -275,7 +322,7 @@
   /* Cartão KPI do painel (padrão Painel AGM): rótulo colorido em
      caixa alta, número grande, legenda e barra de progresso fina. */
   .kpi-card {
-    @apply flex cursor-pointer flex-col rounded-card border border-line bg-surface px-5 py-4 text-left shadow-card transition-colors hover:border-[#c9d3dc];
+    @apply flex cursor-pointer flex-col rounded-card border border-line bg-surface px-5 py-4 text-left shadow-card transition-colors hover:border-muted/50;
   }
 
   .kpi-label {
@@ -358,9 +405,28 @@
   font-size: 17px;
 }
 
+:root[data-theme="dark"] .units-map .leaflet-tile {
+  filter: invert(90%) hue-rotate(180deg) brightness(0.92) contrast(0.9);
+}
+
+:root[data-theme="dark"] .units-map .leaflet-control-attribution {
+  background: rgba(13, 18, 24, 0.85);
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .units-map .leaflet-control-attribution a {
+  color: var(--info);
+}
+
+:root[data-theme="dark"] .leaflet-popup-content-wrapper,
+:root[data-theme="dark"] .leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .unit-map-popup {
   font: 400 14px/1.45 system-ui, Arial, sans-serif;
-  color: #17202a;
+  color: var(--ink);
   min-width: 200px;
 }
 
@@ -384,9 +450,9 @@
   min-height: 40px;
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid #dde3e8;
-  background: #fff;
-  color: #17202a;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
   font: 600 13.5px system-ui, Arial, sans-serif;
   text-decoration: none;
   cursor: pointer;
@@ -438,6 +504,22 @@
   @page {
     size: A3 landscape;
     margin: 8mm;
+  }
+
+  /* Papel sempre claro, mesmo com o tema escuro na tela. */
+  :root,
+  :root[data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #17202a;
+    --muted: #5f6b76;
+    --line: #dde3e8;
+    --brand: #11161c;
+    --brand-2: #2b3540;
+    --alarm: #c8102e;
+    --ok: #0a7a42;
+    --danger: #b3261e;
+    color-scheme: light;
   }
 
   body {
@@ -572,7 +654,7 @@
   .pp-map-figure svg {
     display: block;
     width: 100%;
-    height: 136mm;
+    height: 148mm;
     object-fit: contain;
     background: #f4f6f4;
   }
@@ -587,14 +669,14 @@
 
   .pp-legend-group {
     break-inside: avoid;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
 
   .pp-legend-head {
     color: #fff;
     font-weight: 700;
-    font-size: 9pt;
-    padding: 2.5px 8px;
+    font-size: 8.5pt;
+    padding: 2px 8px;
     border-radius: 5px;
     margin: 0 0 2px;
   }
@@ -609,8 +691,8 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    font-size: 8.5pt;
-    padding: 1px 0;
+    font-size: 8pt;
+    padding: 0.5px 0;
     border-bottom: 1px solid #e3e3e3;
   }
 

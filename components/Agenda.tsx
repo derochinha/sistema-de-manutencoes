@@ -473,7 +473,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
           </h2>
           <span className="flex min-w-0 items-center gap-2 max-[640px]:order-[-1] max-[640px]:flex-[1_1_100%] max-[640px]:justify-center">
             <select
-              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-[#f7f9fb] px-3 py-2 text-base font-semibold capitalize text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-unit-bg px-3 py-2 text-base font-semibold capitalize text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
               value={month}
               onChange={(e) => setYearMonth([year, Number(e.target.value)])}
               aria-label="Mês da agenda"
@@ -485,7 +485,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               ))}
             </select>
             <select
-              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-[#f7f9fb] px-3 py-2 text-base font-semibold text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
+              className="min-h-[44px] cursor-pointer rounded-lg border border-line bg-unit-bg px-3 py-2 text-base font-semibold text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40"
               value={year}
               onChange={(e) => setYearMonth([Number(e.target.value), month])}
               aria-label="Ano da agenda"
@@ -753,7 +753,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
                 className={[
                   CELL_BASE,
                   "border border-line shadow-sm cursor-pointer",
-                  isSelected ? "bg-brand text-white" : "bg-[#fbfcfb] text-ink",
+                  isSelected ? "bg-ink text-bg" : "bg-unit-bg text-ink",
                   iso === todayIso
                     ? "outline-2 -outline-offset-2 outline-alarm"
                     : "",
@@ -1221,7 +1221,7 @@ export function Agenda({ units, today, notify, clientLabel, printTitle, printRes
               (itens criados ou editados à mão). O que fazer com eles ao
               gerar o planejamento automático de novo?
             </p>
-            <ul className="m-0 mb-4 grid max-h-[32dvh] gap-1.5 overflow-y-auto rounded-xl border border-line bg-[#f7f9fb] p-3 pl-3 text-[0.9rem] leading-relaxed">
+            <ul className="m-0 mb-4 grid max-h-[32dvh] gap-1.5 overflow-y-auto rounded-xl border border-line bg-unit-bg p-3 pl-3 text-[0.9rem] leading-relaxed">
               {manualItems.slice(0, 10).map((item) => (
                 <li key={item.id} className="min-w-0 [overflow-wrap:anywhere]">
                   <strong>{item.unitName}</strong> · {formatDate(item.plannedDate)}{" "}

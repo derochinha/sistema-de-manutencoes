@@ -59,10 +59,11 @@ interface DayPlan {
 }
 
 /**
- * Folha imprimível do planejamento mensal (aba Agenda): primeira
- * página com o mapa de rotas das unidades planejadas no mês e, na
- * sequência, os dias de rota com período, agrupamento, paradas na
- * ordem, status e carga estimada. Oculta na tela; só aparece na
+ * Folha imprimível do planejamento mensal (aba Agenda): mapa de
+ * rotas sozinho na primeira página e, a partir da segunda, a
+ * agenda no modelo antigo de controle mensal (cabeçalho, dias de
+ * rota com período, agrupamento, paradas na ordem, status e carga
+ * estimada) — formato confirmado por Misael em 2026-12-30. Oculta na tela; só aparece na
  * impressão no modo "plan" (ver components/print.ts e o CSS
  * @media print em globals.css). Renderizada em portal direto no
  * body (components/Agenda.tsx): aninhada na tela, os ancestrais na
@@ -154,23 +155,10 @@ export function PrintPlan({
 
   return (
     <section className="print-plan" aria-hidden="true">
-      <header className="pp-head">
-        <h1>
-          <BrandMark size={26} /> {title} — Planejamento de manutenções de {monthLabel}
-        </h1>
-        <p>
-          {responsible ? `${responsible} · ` : ""}
-          Sede: {sedeAddress} · Capacidade: {available} colaborador
-          {available > 1 ? "es" : ""} · Visitas {formatClock(WORK_HOURS.visitStart)}–
-          {formatClock(WORK_HOURS.workdayEnd)} (almoço{" "}
-          {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)},
-          horários estimados) · Gerado em {generatedAt}
-        </p>
-      </header>
 
       {days.length > 0 && (
         <section className="pp-map-page">
-          <h2>Mapa de rotas — {monthLabel}</h2>
+          <h2>Mapa de rotas — Planejamento de manutenções de {monthLabel}</h2>
           <div className="pp-map-layout">
             <div className="pp-map-figure">
               <RouteMapFigure
@@ -212,6 +200,20 @@ export function PrintPlan({
           </div>
         </section>
       )}
+
+      <header className="pp-head">
+        <h1>
+          <BrandMark size={26} /> {title} — Planejamento de manutenções de {monthLabel}
+        </h1>
+        <p>
+          {responsible ? `${responsible} · ` : ""}
+          Sede: {sedeAddress} · Capacidade: {available} colaborador
+          {available > 1 ? "es" : ""} · Visitas {formatClock(WORK_HOURS.visitStart)}–
+          {formatClock(WORK_HOURS.workdayEnd)} (almoço{" "}
+          {formatClock(WORK_HOURS.lunchStart)}–{formatClock(WORK_HOURS.lunchEnd)},
+          horários estimados) · Gerado em {generatedAt}
+        </p>
+      </header>
 
       {days.length === 0 ? (
         <p className="pp-empty">

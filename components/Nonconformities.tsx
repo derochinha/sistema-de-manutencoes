@@ -179,7 +179,7 @@ export function Nonconformities({
   }
 
   const selectClass =
-    "min-h-[46px] w-full max-w-full rounded-lg border border-line bg-white px-3 py-[11px] text-base text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40";
+    "min-h-[46px] w-full max-w-full rounded-lg border border-line bg-surface px-3 py-[11px] text-base text-ink focus:border-alarm focus:outline-2 focus:outline-offset-1 focus:outline-alarm/40";
 
   return (
     <>

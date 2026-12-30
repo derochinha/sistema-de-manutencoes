@@ -34,10 +34,24 @@ compactos. É o formato em que ele será agregado ao JP Gestão.
   desfaz e volta ao padrão embutido.
 
 Impressões, exportações e regras de negócio são as mesmas nos
-dois modos. A impressão da agenda mensal abre com o **mapa de
-rotas** das unidades planejadas do mês na primeira página.
+dois modos. A impressão da agenda mensal traz o **mapa de rotas**
+das unidades planejadas do mês sozinho na primeira página e, a
+partir da segunda, a agenda no modelo antigo de controle mensal.
 
-## Tema (já no código)
+## Tema: claro, escuro e sistema (já no código)
+
+O módulo acompanha os **três modos do sistema principal**: claro,
+escuro e sistema (segue o `prefers-color-scheme` do aparelho, ao
+vivo). Seletor na barra do módulo e no login; preferência salva em
+`localStorage` (`jp-theme`); script inline em `app/layout.tsx`
+aplica o tema antes da primeira pintura, sem flash. O host define
+o modo ao embutir de duas formas: `?theme=claro|escuro|sistema`
+na URL ou `postMessage({ type: "jp-theme", mode }, origem)` —
+útil quando o usuário troca o tema no JP Gestão com o módulo já
+aberto. Implementação em `lib/theme.ts` +
+`components/ThemeToggle.tsx`; `data-theme-mode` guarda a escolha e
+`data-theme` (light|dark) o tema resolvido. Impressões são sempre
+claras no papel, mesmo com o tema escuro na tela.
 
 Todas as cores vivem nos **tokens** de `app/globals.css` (`:root`:
 `--bg`, `--surface`, `--ink`, `--sidebar`, `--alarm`, `--ok`,

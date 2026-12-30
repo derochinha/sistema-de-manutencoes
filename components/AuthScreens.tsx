@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "./api";
 import { BrandMark } from "./BrandMark";
+import { ThemeToggle } from "./ThemeToggle";
 import type { User } from "@/lib/types";
 
 export function ConfigScreen({ message }: { message: string }) {
@@ -16,6 +17,9 @@ export function ConfigScreen({ message }: { message: string }) {
           <span className="min-w-0">
             <span className="block text-[1.05rem] leading-tight font-bold text-ink">Jumper Elétrica</span>
             <span className="block text-[0.85rem] text-muted">Sistema de Manutenções</span>
+          </span>
+          <span className="ml-auto">
+            <ThemeToggle />
           </span>
         </div>
         <div className="alert alert-info" role="alert">
@@ -76,6 +80,9 @@ export function AuthForm({ mode, onDone }: AuthFormProps) {
           <span className="min-w-0">
             <span className="block text-[1.05rem] leading-tight font-bold text-ink">Jumper Elétrica</span>
             <span className="block text-[0.85rem] text-muted">Sistema de Manutenções</span>
+          </span>
+          <span className="ml-auto">
+            <ThemeToggle />
           </span>
         </div>
         <p className="m-0 mb-[18px] text-muted">

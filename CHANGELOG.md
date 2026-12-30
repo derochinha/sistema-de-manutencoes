@@ -3,6 +3,24 @@
 Histórico resumido das entregas. **Mantenha atualizado**: a cada mudança
 relevante, adicione uma entrada datada no topo (o que mudou e por quê).
 
+## 2026-12-30 (4)
+
+- **Modos de tema claro/escuro/sistema**, como o sistema principal
+  (JP Gestão): seletor na barra do módulo (e no login), preferência
+  salva, modo sistema seguindo o `prefers-color-scheme` ao vivo,
+  tema escuro completo nos tokens (cartões, tabelas, formulários,
+  mapa com tiles escuros, estados com símbolo além da cor), sem
+  flash ao carregar (script inline pré-pintura) e host podendo
+  definir o modo por `?theme=claro|escuro|sistema` ou postMessage
+  `{ type: "jp-theme", mode }` (docs/INTEGRACAO-JP.md). Impressões
+  continuam claras no papel.
+- **Impressão da agenda mensal no modelo antigo**: mapa de rotas
+  sozinho na primeira página e, a partir da segunda, a agenda de
+  controle mensal como antes (cabeçalho, dias, unidades, horários,
+  técnicos, marcações), sem página em branco — formato confirmado
+  por Misael em 2026-12-30 (mapa por rota multiplicaria folhas
+  para o mesmo mês).
+
 ## 2026-12-30 (3)
 
 - **Barra superior do módulo sem corte nem rolagem lateral**

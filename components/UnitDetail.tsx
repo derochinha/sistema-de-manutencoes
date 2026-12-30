@@ -399,7 +399,7 @@ export function UnitDetail({ unit, groups, ncs, onClose, onChanged, onOpenNcs }:
                   {!visit.produttivoRef && (
                     <div className="mt-1.5 grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
                       <input
-                        className="min-h-[46px] w-full max-w-full rounded-[10px] border border-line bg-white px-3 py-[11px] text-base text-ink focus:border-brand-2 focus:outline-2 focus:outline-offset-1 focus:outline-brand-2"
+                        className="min-h-[46px] w-full max-w-full rounded-[10px] border border-line bg-surface px-3 py-[11px] text-base text-ink focus:border-brand-2 focus:outline-2 focus:outline-offset-1 focus:outline-brand-2"
                         value={refDrafts[visit.id] ?? ""}
                         onChange={(e) =>
                           setRefDrafts((drafts) => ({

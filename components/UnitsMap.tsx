@@ -160,7 +160,7 @@ export function UnitsMap({
       </div>
       <div
         ref={containerRef}
-        className="units-map h-[340px] w-full overflow-hidden rounded-lg border border-line bg-[#e8ece7] sm:h-[440px]"
+        className="units-map h-[340px] w-full overflow-hidden rounded-lg border border-line bg-segmented-bg sm:h-[440px]"
         role="application"
         aria-label="Mapa interativo com as unidades e a sede"
       />
